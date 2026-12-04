@@ -176,7 +176,7 @@ func (r *guideResource) Schema(ctx context.Context, req resource.SchemaRequest, 
 			"access": schema.StringAttribute{
 				Optional:            true,
 				Computed:            true,
-				MarkdownDescription: "Guide access: `user`, `organization`, or the experimental `role`. Organization access requires administrator permission. `role` requires a MotherDuck SQL session whose `MD_SET_GUIDE_ACCESS` accepts `role_names`, which production MotherDuck does not offer yet. Removing a configured value keeps the last applied access.",
+				MarkdownDescription: "Guide access: `user`, `organization`, or the experimental `role`. Adding organization access requires administrator permission, and the Guide owner can remove it. `role` requires a MotherDuck SQL session whose `MD_SET_GUIDE_ACCESS` accepts `role_names`, which production MotherDuck does not offer yet. Removing a configured value keeps the last applied access.",
 				PlanModifiers:       stringUseStateForUnknown(),
 				Validators: []validator.String{stringEnumValidator{
 					name:   "MotherDuck Guide access",
@@ -442,13 +442,15 @@ func (r *guideResource) ImportState(ctx context.Context, req resource.ImportStat
 }
 
 // The Guide service uses this exact catalog response for a deleted Guide.
-// Do not classify permission or missing-reference failures as remote deletion.
+// MotherDuck capitalized "Guide" in it in December 2026, so the comparison
+// ignores letter case. Do not classify permission or missing-reference
+// failures as remote deletion.
 func isGuideNotFound(err error) bool {
 	if isNotFound(err) {
 		return true
 	}
 	var duckErr *duckdb.Error
-	return errors.As(err, &duckErr) && duckErr.Type == duckdb.ErrorTypeCatalog && strings.TrimSpace(duckErr.Msg) == "Catalog Error: Could not find guide"
+	return errors.As(err, &duckErr) && duckErr.Type == duckdb.ErrorTypeCatalog && strings.EqualFold(strings.TrimSpace(duckErr.Msg), "Catalog Error: Could not find guide")
 }
 
 func (r *guideResource) readGuide(ctx context.Context, model *guideModel, diags *diag.Diagnostics) bool {

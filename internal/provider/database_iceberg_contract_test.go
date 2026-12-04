@@ -17,7 +17,7 @@ import (
 
 const (
 	icebergContractCreate = `CREATE DATABASE "contract_database" (TYPE ICEBERG, "secret" 'catalog_secret', DEFAULT_SCHEMA 'default', ENDPOINT 'https://catalog.example.com', WAREHOUSE 'analytics', ACCESS_DELEGATION_MODE 'vended_credentials', REMOVE_FILES_ON_DELETE FALSE)`
-	icebergContractAlter  = `ALTER DATABASE "contract_database" SET "secret" = 'rotated_secret', DEFAULT_SCHEMA = 'analytics', ACCESS_DELEGATION_MODE = NULL, PURGE_REQUESTED = 'true'`
+	icebergContractAlter  = `ALTER DATABASE "contract_database" SET "secret" = 'rotated_secret', DEFAULT_SCHEMA = 'analytics', ACCESS_DELEGATION_MODE = NULL, TABLE_RESOLUTION = 'eager', PURGE_REQUESTED = 'true', USE_METADATA_LOCATION = 'true'`
 	icebergContractAdopt  = `ALTER DATABASE "contract_database" SET "secret" = 'catalog_secret', DEFAULT_SCHEMA = 'default', ACCESS_DELEGATION_MODE = 'vended_credentials', REMOVE_FILES_ON_DELETE = 'false'`
 	icebergContractDrop   = `DROP DATABASE IF EXISTS "contract_database"`
 )
@@ -91,7 +91,7 @@ func TestContractIcebergDatabaseLifecycle(t *testing.T) {
 	altered := strings.NewReplacer(
 		`secret                 = "catalog_secret"`, `secret                 = "rotated_secret"`,
 		`default_schema         = "default"`, `default_schema         = "analytics"`,
-		`access_delegation_mode = "vended_credentials"`, `purge_requested        = true`,
+		`access_delegation_mode = "vended_credentials"`, "purge_requested        = true\n    table_resolution       = \"eager\"\n    use_metadata_location  = true",
 	).Replace(config)
 	// An unset read_only is read-write, so writing it as false must not
 	// replace the database.
