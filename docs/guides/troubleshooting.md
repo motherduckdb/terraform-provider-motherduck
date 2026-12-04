@@ -64,6 +64,7 @@ to match another resource does not create a dependency.
 | `MotherDuck SQL function unavailable` or `MotherDuck SQL command unavailable` | The account, plan, or region does not offer the feature that the resource or data source needs. | Confirm the feature is enabled for the organization. See [resource scope](resource-scope.md) for preview and experimental surfaces. |
 | `Unable to set MotherDuck Duckling config` with a note about plan limits | The requested instance size or flock size exceeds the limits of the organization plan. | Choose a smaller size, or ask MotherDuck to raise the limits. The message lists the default limits for each plan. |
 | A role grant fails mentioning `role assignment source of truth` | The organization manages user roles through its identity provider. MotherDuck accepts role grants only for service accounts and roles. | Manage that user in the identity provider. |
+| A Guide with `access = "organization"` fails with `Caller is not authorized to share this Guide` | Adding organization access to a Guide takes the Guide sharing capability, which only organization admins hold. The Guide owner can still remove organization access. | Apply the Guide with a SQL token for an organization admin, or keep `access = "user"`. |
 | `MotherDuck did not store the access token description` | The MotherDuck region does not support token descriptions yet. | Remove `description` from the configuration, or retry after the region is updated. |
 
 ## Dive embed sessions and short-lived tokens

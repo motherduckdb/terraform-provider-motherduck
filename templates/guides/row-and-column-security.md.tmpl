@@ -285,6 +285,20 @@ share with `ATTACH 'md:_share/...' AS reporting`:
   `list_filter(dates, d -> d <= current_date)`. MotherDuck refuses the `CREATE`
   or `ALTER SHARE` statement. Use the function outside the lambda. Role
   checks such as `is_role_in_session()` are allowed.
+- A body cannot use a conversion that reads the consumer's settings while the
+  query runs. MotherDuck refuses the `CREATE` or `ALTER SHARE` statement, and
+  stops serving a stored policy that does so, in these cases:
+  - A cast out of a `VARIANT` value, such as `v::DATE`, `v::VARCHAR`, or
+    `v LIKE '2025%'`, fails with `may not cast a VARIANT to`. Casts to `JSON`, or
+    to types that hold only numbers, `BOOLEAN`, `UUID`, `BLOB`, or `VARIANT`,
+    are allowed. To compare text, cast the value to `JSON` and read it with
+    `->> '$'`.
+  - Converting a `TIMESTAMPTZ` or `GEOMETRY` value to JSON, with a cast or with
+    functions such as `to_json()` or `json_object()`, fails with `may not
+    convert a TIMESTAMPTZ or a GEOMETRY to JSON`. Use
+    `to_json(value::VARCHAR)` instead.
+  - `json_serialize_sql()` and `json_serialize_plan()` are refused like the
+    other session functions.
 
 See [manage roles and share access](access-control.md) for role membership and
 grant audits.

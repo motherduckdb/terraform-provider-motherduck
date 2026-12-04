@@ -237,8 +237,11 @@ func TestGuideRemoteDeletion(t *testing.T) {
 		missing bool
 	}{
 		{"deleted", &duckdb.Error{Type: duckdb.ErrorTypeCatalog, Msg: "Catalog Error: Could not find guide"}, true},
+		{"deleted, capitalized", &duckdb.Error{Type: duckdb.ErrorTypeCatalog, Msg: "Catalog Error: Could not find Guide"}, true},
+		{"not authorized", &duckdb.Error{Type: duckdb.ErrorTypeCatalog, Msg: "Catalog Error: Could not find Guide or not authorized"}, false},
 		{"permission", &duckdb.Error{Type: duckdb.ErrorTypeCatalog, Msg: "Catalog Error: Permission denied"}, false},
 		{"dependency", &duckdb.Error{Type: duckdb.ErrorTypeCatalog, Msg: "Catalog Error: Could not find guide reference"}, false},
+		{"dependency, capitalized", &duckdb.Error{Type: duckdb.ErrorTypeCatalog, Msg: "Catalog Error: Could not find Guide reference"}, false},
 		{"untyped", errors.New("Catalog Error: Could not find guide"), false},
 		{"transport", context.DeadlineExceeded, false},
 	} {

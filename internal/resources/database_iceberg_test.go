@@ -25,6 +25,7 @@ func icebergTestOptions(mutate func(*databaseIcebergModel)) *databaseIcebergMode
 		DefaultRegion:                  types.StringNull(),
 		AccessDelegationMode:           types.StringNull(),
 		MaxTableStaleness:              types.StringNull(),
+		TableResolution:                types.StringNull(),
 		StageCreateTables:              types.BoolNull(),
 		SkipCreateTableMetadataUpdates: types.BoolNull(),
 		DisableMultiTableCommit:        types.BoolNull(),
@@ -32,6 +33,7 @@ func icebergTestOptions(mutate func(*databaseIcebergModel)) *databaseIcebergMode
 		PurgeRequested:                 types.BoolNull(),
 		SupportNestedNamespaces:        types.BoolNull(),
 		EncodeEntirePrefix:             types.BoolNull(),
+		UseMetadataLocation:            types.BoolNull(),
 	}
 	if mutate != nil {
 		mutate(model)
@@ -58,6 +60,8 @@ func TestDatabaseIcebergCreateOptions(t *testing.T) {
 		m.RemoveFilesOnDelete = types.BoolValue(false)
 		m.EncodeEntirePrefix = types.BoolValue(false)
 		m.SupportNestedNamespaces = types.BoolValue(true)
+		m.TableResolution = types.StringValue("eager")
+		m.UseMetadataLocation = types.BoolValue(false)
 	})
 	got := databaseIcebergCreateOptions(options)
 	want := []string{
@@ -66,9 +70,11 @@ func TestDatabaseIcebergCreateOptions(t *testing.T) {
 		`WAREHOUSE 'arn:aws:s3tables:us-east-1:123456789012:bucket/lake'`,
 		`ENDPOINT_TYPE 's3_tables'`,
 		`MAX_TABLE_STALENESS '10 minutes'`,
+		`TABLE_RESOLUTION 'eager'`,
 		`READ_ONLY TRUE`,
 		`REMOVE_FILES_ON_DELETE FALSE`,
 		`SUPPORT_NESTED_NAMESPACES TRUE`,
+		`USE_METADATA_LOCATION FALSE`,
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("create options = %q, want %q", got, want)
@@ -142,6 +148,26 @@ func TestDatabaseIcebergAlterAssignments(t *testing.T) {
 				`PURGE_REQUESTED = 'false'`,
 				`ENCODE_ENTIRE_PREFIX = 'true'`,
 			},
+		},
+		"table resolution and metadata location change in place": {
+			planned: icebergTestOptions(func(m *databaseIcebergModel) {
+				m.Endpoint = prior.Endpoint
+				m.DefaultRegion = prior.DefaultRegion
+				m.StageCreateTables = prior.StageCreateTables
+				m.EncodeEntirePrefix = prior.EncodeEntirePrefix
+				m.TableResolution = types.StringValue("eager")
+				m.UseMetadataLocation = types.BoolValue(true)
+			}),
+			prior: prior,
+			want: []string{
+				`TABLE_RESOLUTION = 'eager'`,
+				`USE_METADATA_LOCATION = 'true'`,
+			},
+		},
+		"removing table resolution clears it": {
+			planned: icebergTestOptions(nil),
+			prior:   icebergTestOptions(func(m *databaseIcebergModel) { m.TableResolution = types.StringValue("eager") }),
+			want:    []string{`TABLE_RESOLUTION = NULL`},
 		},
 		"unmanaged": {
 			planned: nil,
@@ -223,6 +249,12 @@ func TestValidateDatabaseIcebergConfig(t *testing.T) {
 				m.Iceberg = icebergTestObject(t, icebergTestOptions(func(o *databaseIcebergModel) { o.AccessDelegationMode = types.StringValue("vended") }))
 			}),
 			path: path.Root("iceberg").AtName("access_delegation_mode"),
+		},
+		"unknown table resolution": {
+			model: valid(func(m *databaseModel) {
+				m.Iceberg = icebergTestObject(t, icebergTestOptions(func(o *databaseIcebergModel) { o.TableResolution = types.StringValue("EAGER") }))
+			}),
+			path: path.Root("iceberg").AtName("table_resolution"),
 		},
 		"unknown database type defers": {
 			model: valid(func(m *databaseModel) {

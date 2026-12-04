@@ -29,6 +29,7 @@ type databaseIcebergModel struct {
 	DefaultRegion                  types.String `tfsdk:"default_region"`
 	AccessDelegationMode           types.String `tfsdk:"access_delegation_mode"`
 	MaxTableStaleness              types.String `tfsdk:"max_table_staleness"`
+	TableResolution                types.String `tfsdk:"table_resolution"`
 	StageCreateTables              types.Bool   `tfsdk:"stage_create_tables"`
 	SkipCreateTableMetadataUpdates types.Bool   `tfsdk:"skip_create_table_metadata_updates"`
 	DisableMultiTableCommit        types.Bool   `tfsdk:"disable_multi_table_commit"`
@@ -36,11 +37,14 @@ type databaseIcebergModel struct {
 	PurgeRequested                 types.Bool   `tfsdk:"purge_requested"`
 	SupportNestedNamespaces        types.Bool   `tfsdk:"support_nested_namespaces"`
 	EncodeEntirePrefix             types.Bool   `tfsdk:"encode_entire_prefix"`
+	UseMetadataLocation            types.Bool   `tfsdk:"use_metadata_location"`
 }
 
 var databaseIcebergEndpointTypes = []string{"glue", "s3_tables"}
 
 var databaseIcebergAccessDelegationModes = []string{"none", "vended_credentials"}
+
+var databaseIcebergTableResolutions = []string{"lazy", "eager"}
 
 // icebergStringOption and icebergBoolOption describe how one model field maps
 // to a MotherDuck database option. Options that identify the catalog cannot be
@@ -74,6 +78,7 @@ var databaseIcebergStringOptions = []icebergStringOption{
 	{attribute: "default_region", sqlName: "DEFAULT_REGION", value: func(m *databaseIcebergModel) types.String { return m.DefaultRegion }},
 	{attribute: "access_delegation_mode", sqlName: "ACCESS_DELEGATION_MODE", value: func(m *databaseIcebergModel) types.String { return m.AccessDelegationMode }},
 	{attribute: "max_table_staleness", sqlName: "MAX_TABLE_STALENESS", value: func(m *databaseIcebergModel) types.String { return m.MaxTableStaleness }},
+	{attribute: "table_resolution", sqlName: "TABLE_RESOLUTION", value: func(m *databaseIcebergModel) types.String { return m.TableResolution }},
 }
 
 var databaseIcebergBoolOptions = []icebergBoolOption{
@@ -85,6 +90,7 @@ var databaseIcebergBoolOptions = []icebergBoolOption{
 	{attribute: "purge_requested", sqlName: "PURGE_REQUESTED", value: func(m *databaseIcebergModel) types.Bool { return m.PurgeRequested }},
 	{attribute: "support_nested_namespaces", sqlName: "SUPPORT_NESTED_NAMESPACES", value: func(m *databaseIcebergModel) types.Bool { return m.SupportNestedNamespaces }},
 	{attribute: "encode_entire_prefix", sqlName: "ENCODE_ENTIRE_PREFIX", value: func(m *databaseIcebergModel) types.Bool { return m.EncodeEntirePrefix }, presenceEnables: true},
+	{attribute: "use_metadata_location", sqlName: "USE_METADATA_LOCATION", value: func(m *databaseIcebergModel) types.Bool { return m.UseMetadataLocation }},
 }
 
 func databaseIcebergAttribute() schema.SingleNestedAttribute {
@@ -137,6 +143,10 @@ func databaseIcebergAttribute() schema.SingleNestedAttribute {
 				Optional:            true,
 				MarkdownDescription: "DuckDB interval, such as `10 minutes`, for how long cached table metadata may be reused before it is reloaded. " + mutable,
 			},
+			"table_resolution": schema.StringAttribute{
+				Optional:            true,
+				MarkdownDescription: "When MotherDuck resolves table schemas: `lazy` resolves a table on first access and lists unresolved tables with a placeholder column, and `eager` resolves every table when the catalog is listed, which slows listing large catalogs. The catalog default is `lazy`, unless the database was created with the earlier `__experimental_load_table_metadata` option set to true, which MotherDuck treats as `eager` until `table_resolution` is set. " + mutable,
+			},
 			"stage_create_tables": schema.BoolAttribute{
 				Optional:            true,
 				MarkdownDescription: "Create tables through the catalog's stage-create flow. Turn it off for catalogs that do not support staged creates. " + mutable,
@@ -164,6 +174,10 @@ func databaseIcebergAttribute() schema.SingleNestedAttribute {
 			"encode_entire_prefix": schema.BoolAttribute{
 				Optional:            true,
 				MarkdownDescription: "Send the catalog prefix as a single URL-encoded path component. MotherDuck turns this on whenever the option is present, so `false` and omitting it both leave it off. " + mutable,
+			},
+			"use_metadata_location": schema.BoolAttribute{
+				Optional:            true,
+				MarkdownDescription: "Load table metadata from the metadata file at the location the catalog returns and treat that file as the source of truth, instead of the metadata in the catalog response. The catalog default is off. " + mutable,
 			},
 		},
 	}
@@ -255,6 +269,7 @@ func validateDatabaseIcebergOptions(options *databaseIcebergModel, diags *diag.D
 	}
 	validateIcebergEnum(icebergPath.AtName("endpoint_type"), options.EndpointType, databaseIcebergEndpointTypes, diags)
 	validateIcebergEnum(icebergPath.AtName("access_delegation_mode"), options.AccessDelegationMode, databaseIcebergAccessDelegationModes, diags)
+	validateIcebergEnum(icebergPath.AtName("table_resolution"), options.TableResolution, databaseIcebergTableResolutions, diags)
 }
 
 func validateIcebergEnum(attributePath path.Path, value types.String, allowed []string, diags *diag.Diagnostics) {
