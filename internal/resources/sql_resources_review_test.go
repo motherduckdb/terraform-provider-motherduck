@@ -76,8 +76,9 @@ func emptyResourceState(ctx context.Context, t *testing.T, r resource.Resource) 
 	return tfsdk.State{Schema: schemaResp.Schema, Raw: tftypes.NewValue(schemaResp.Schema.Type().TerraformType(ctx), nil)}
 }
 
-// DuckDB lowercases secret names even when they are quoted, so readback must
-// find `mysecret` for a configured `MySecret` and keep the configured spelling.
+// DuckDB 1.5 stored secret names with ASCII letters lowered, even when they
+// were quoted, so readback must find `mysecret` for a configured `MySecret`
+// and keep the configured spelling.
 func TestSecretCreateFindsLowercasedName(t *testing.T) {
 	ctx := t.Context()
 	client := &scriptedSQLClient{row: func(query string, args []any) mdsql.RowScanner {
