@@ -35,7 +35,7 @@ func (d *secretDataSource) Schema(ctx context.Context, req datasource.SchemaRequ
 	resp.Schema = schema.Schema{
 		MarkdownDescription: "Reads one MotherDuck-managed secret by name without exposing its value or managing its lifecycle. Fails when the secret is absent.",
 		Attributes: map[string]schema.Attribute{
-			"name":            schema.StringAttribute{Required: true, Validators: []validator.String{tfvalidators.StringLength("MotherDuck secret name", 1, 0)}, MarkdownDescription: "Secret name to look up. DuckDB stores secret names with ASCII letters in lowercase, so the case of ASCII letters is ignored."},
+			"name":            schema.StringAttribute{Required: true, Validators: []validator.String{tfvalidators.StringLength("MotherDuck secret name", 1, 0)}, MarkdownDescription: "Secret name to look up. MotherDuck ignores the case of ASCII letters in secret names, so `MySecret` and `mysecret` find the same secret."},
 			"type":            schema.StringAttribute{Computed: true, MarkdownDescription: "Secret type reported by DuckDB."},
 			"secret_provider": schema.StringAttribute{Computed: true, MarkdownDescription: "Secret provider reported by DuckDB."},
 			"persistent":      schema.BoolAttribute{Computed: true, MarkdownDescription: "Whether the secret is persistent."},

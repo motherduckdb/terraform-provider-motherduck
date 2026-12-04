@@ -19,9 +19,14 @@ a complete `CREATE SECRET` statement. Do not include semicolons or repeat
 `TYPE` and `PROVIDER` clauses already modeled by the resource.
 
 Updating the body uses `CREATE OR REPLACE SECRET`. Renaming requires resource
-replacement. MotherDuck stores secret names in lowercase, so use lowercase
-names to keep plans and imports readable. Destroy drops the named secret and
-succeeds when it is already gone.
+replacement, except a change in only the case of ASCII letters, which updates
+the secret in place. MotherDuck ignores the case of ASCII letters in secret
+names, so `MySecret` and `mysecret` name the same secret. A secret created
+from a DuckDB 2.0 client, including this provider, keeps the configured
+spelling. A secret created from a DuckDB 1.5 client, including provider
+releases that embed DuckDB 1.5, is stored in lowercase. `motherduck_secrets` lists the
+stored spelling. Destroy drops the named secret and succeeds when it is already
+gone.
 
 The computed `scope` attribute is the scope list as DuckDB reports it, for
 example `[mybucket]`. When `params` sets `scope`, planning renders the
@@ -188,7 +193,7 @@ variable "partner_api_key" {
 
 ### Required
 
-- `name` (String) Secret name of at most 255 characters. DuckDB stores secret names with ASCII letters in lowercase, so changing only the case of ASCII letters updates the secret in place. Any other change, including the case of a non-ASCII letter such as `Ä`, names a different secret and replaces it.
+- `name` (String) Secret name of at most 255 characters. MotherDuck ignores the case of ASCII letters in secret names, so changing only the case of ASCII letters updates the secret in place. Any other change, including the case of a non-ASCII letter such as `Ä`, names a different secret and replaces it.
 - `type` (String) DuckDB secret type, such as `s3`, or `flights` for a secret that Flights read as environment variables.
 
 ### Optional

@@ -12,9 +12,10 @@ When the name is known at plan time, a missing or inaccessible secret fails
 planning. An unknown name defers the lookup until apply. The data source returns
 metadata only. Neither the secret value nor its parameters enter the data source state.
 
-The name match is case-insensitive because DuckDB stores secret names in
-lowercase. Only MotherDuck-managed secrets are visible. A local DuckDB secret
-with the same name does not satisfy the lookup.
+The match ignores the case of ASCII letters, as MotherDuck does when it
+resolves a secret name, so `MySecret` finds a secret stored as `mysecret`.
+Letters outside ASCII must match exactly. Only MotherDuck-managed secrets are
+visible. A local DuckDB secret with the same name does not satisfy the lookup.
 
 The scope is DuckDB's string representation of the scope list. Finding metadata
 does not prove that the stored credentials can access an external service. See
@@ -51,7 +52,7 @@ resource "motherduck_database" "lakehouse" {
 
 ### Required
 
-- `name` (String) Secret name to look up. DuckDB stores secret names with ASCII letters in lowercase, so the case of ASCII letters is ignored.
+- `name` (String) Secret name to look up. MotherDuck ignores the case of ASCII letters in secret names, so `MySecret` and `mysecret` find the same secret.
 
 ### Read-Only
 

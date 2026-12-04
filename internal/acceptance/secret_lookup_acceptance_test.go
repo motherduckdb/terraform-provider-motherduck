@@ -19,6 +19,8 @@ import (
 )
 
 // The SQL fixture owns the secret. Terraform owns only its metadata lookup.
+// The fixture name mixes letter case. MotherDuck on DuckDB 2.0 keeps that
+// spelling, and a lookup by another ASCII case still finds the secret.
 func TestPluginTestingSecretLookup(t *testing.T) {
 	requireAcceptance(t)
 	if os.Getenv("MOTHERDUCK_TOKEN") == "" {
@@ -35,7 +37,7 @@ func TestPluginTestingSecretLookup(t *testing.T) {
 			t.Errorf("close SQL probe: %v", err)
 		}
 	})
-	name := fmt.Sprintf("tf_acc_secret_lookup_%d", time.Now().UTC().UnixNano())
+	name := fmt.Sprintf("TF_Acc_Secret_Lookup_%d", time.Now().UTC().UnixNano())
 	scope := "s3://terraform-provider-motherduck/secret-lookup/" + name + "/"
 	t.Cleanup(func() {
 		cleanupCtx, cleanupCancel := context.WithTimeout(context.Background(), 2*time.Minute)
@@ -43,7 +45,7 @@ func TestPluginTestingSecretLookup(t *testing.T) {
 		if err := probe.Exec(cleanupCtx, "DROP SECRET IF EXISTS "+sqlbuild.QuoteIdentifier(name)+" FROM motherduck"); err != nil {
 			t.Errorf("drop owned lookup fixture %q: %v", name, err)
 		}
-		if exists, err := probe.Exists(cleanupCtx, "SELECT count(*) FROM duckdb_secrets() WHERE name = ? AND storage = 'motherduck'", name); err != nil {
+		if exists, err := probe.Exists(cleanupCtx, "SELECT count(*) FROM duckdb_secrets() WHERE lower(name) = lower(?) AND storage = 'motherduck'", name); err != nil {
 			t.Errorf("audit lookup fixture cleanup: %v", err)
 		} else if exists {
 			t.Errorf("owned secret %q remains after cleanup", name)
@@ -59,7 +61,11 @@ func TestPluginTestingSecretLookup(t *testing.T) {
 data "motherduck_secret" "test" {
   name = %q
 }
-`, lookupName)
+
+data "motherduck_secrets" "test" {
+  name = %q
+}
+`, lookupName, strings.ToLower(lookupName))
 	}
 	checkOwnedSecret := func(*terraform.State) error {
 		readCtx, readCancel := context.WithTimeout(t.Context(), 2*time.Minute)
@@ -82,6 +88,8 @@ data "motherduck_secret" "test" {
 				ConfigPlanChecks: resource.ConfigPlanChecks{PostApplyPostRefresh: []plancheck.PlanCheck{plancheck.ExpectEmptyPlan()}},
 				Check: resource.ComposeAggregateTestCheckFunc(
 					resource.TestCheckResourceAttr("data.motherduck_secret.test", "name", strings.ToUpper(name)),
+					resource.TestCheckResourceAttr("data.motherduck_secrets.test", "rows.#", "1"),
+					resource.TestCheckResourceAttr("data.motherduck_secrets.test", "rows.0.name", name),
 					resource.TestMatchResourceAttr("data.motherduck_secret.test", "type", regexp.MustCompile("(?i)^s3$")),
 					resource.TestCheckResourceAttr("data.motherduck_secret.test", "persistent", "true"),
 					resource.TestCheckResourceAttr("data.motherduck_secret.test", "secret_provider", "config"),

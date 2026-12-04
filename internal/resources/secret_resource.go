@@ -57,7 +57,7 @@ func (r *secretResource) Schema(ctx context.Context, req resource.SchemaRequest,
 			},
 			"name": schema.StringAttribute{
 				Required:            true,
-				MarkdownDescription: "Secret name of at most 255 characters. DuckDB stores secret names with ASCII letters in lowercase, so changing only the case of ASCII letters updates the secret in place. Any other change, including the case of a non-ASCII letter such as `Ä`, names a different secret and replaces it.",
+				MarkdownDescription: "Secret name of at most 255 characters. MotherDuck ignores the case of ASCII letters in secret names, so changing only the case of ASCII letters updates the secret in place. Any other change, including the case of a non-ASCII letter such as `Ä`, names a different secret and replaces it.",
 				PlanModifiers:       catalogIdentifierRequiresReplace(),
 				Validators:          secretNameValidators(),
 			},
@@ -363,8 +363,9 @@ func (r *secretResource) readSecret(ctx context.Context, model *secretModel, dia
 	}
 	var secretType, provider, storage, scope stdsql.NullString
 	err := retry.SQL(ctx, func() error {
-		// DuckDB stores secret names with ASCII letters lowered, even when the
-		// CREATE SECRET name is quoted, so state keeps the configured spelling.
+		// The stored spelling can differ from the configured one in the case
+		// of ASCII letters. DuckDB 1.5 lowered them, even in a quoted name. State
+		// keeps the configured spelling.
 		query, args := sqlcatalog.SecretByName("type, provider, storage, scope::VARCHAR", model.Name.ValueString())
 		return client.QueryRow(ctx, query, args...).Scan(&secretType, &provider, &storage, &scope)
 	})
