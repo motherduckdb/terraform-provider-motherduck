@@ -50,9 +50,11 @@ SHA-256. The dlt loading implementation is not copied or maintained here. The
 local fixture adapter replaces only the source generator. The adapter checks
 that the Terraform database exists before invoking the recipe.
 
-This companion pins DuckDB 1.5.6 and dlt 1.31.0. The original recipe used dlt
+This companion pins DuckDB 2.0.1 and dlt 1.32.0. The original recipe used dlt
 1.27.0, which PyPI yanked for a merge data-loss bug. Keep the corrected pin when
-reproducing this example. Review supported DuckDB versions before upgrades.
+reproducing this example. dlt declares `duckdb<2` for its `motherduck` extra, so
+`pyproject.toml` overrides that bound until dlt allows DuckDB 2. Review supported
+DuckDB versions before upgrades.
 
 ## Run it as a Flight
 

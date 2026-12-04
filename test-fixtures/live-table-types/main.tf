@@ -45,6 +45,20 @@ resource "motherduck_table" "canonical" {
   }
 }
 
+# MotherDuck sends TIMESTAMPTZ_NS columns to DuckDB 1.x clients as UNKNOWN.
+# The provider embeds DuckDB 2.0.1, which reads them back as declared.
+resource "motherduck_table" "duckdb2" {
+  database = motherduck_database.types.name
+  schema   = motherduck_schema.app.name
+  name     = "duckdb2_types"
+
+  columns = {
+    id       = "BIGINT"
+    event_ns = "TIMESTAMPTZ_NS"
+    payload  = "VARIANT"
+  }
+}
+
 output "database_name" {
   value = motherduck_database.types.name
 }
