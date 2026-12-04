@@ -4,6 +4,10 @@ Each release has a versioned notes file under `release-notes/`, which is also th
 body of the matching [GitHub release](https://github.com/motherduckdb/terraform-provider-motherduck/releases).
 This index lists the headline change for every release.
 
+## v0.4.6
+
+This release embeds DuckDB 2.0.1, which MotherDuck serves in production, and finds a secret whether its name was stored in lowercase or with the spelling it was created with. Version constraints such as `~> 0.4.0` select it. See the [v0.4.6 release notes](release-notes/v0.4.6.md).
+
 ## v0.4.5
 
 This release reports a revoked or expired access token as a rejected token instead of a network failure. Version constraints such as `~> 0.4.0` select it. See the [v0.4.5 release notes](release-notes/v0.4.5.md).
