@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	_ "github.com/duckdb/duckdb-go/v2"
+	"github.com/motherduckdb/terraform-provider-motherduck/internal/sqlbuild"
 )
 
 // openSecrets returns an in-memory DuckDB with a temporary secret for each
@@ -19,7 +20,7 @@ func openSecrets(t *testing.T, names ...string) *sql.DB {
 	}
 	t.Cleanup(func() { _ = db.Close() })
 	for _, name := range names {
-		statement := `CREATE SECRET "` + name + `" (TYPE http)`
+		statement := strings.Replace("CREATE SECRET <name> (TYPE http)", "<name>", sqlbuild.QuoteIdentifier(name), 1)
 		if _, err := db.Exec(statement); err != nil {
 			t.Fatalf("%s: %v", statement, err)
 		}
@@ -83,7 +84,7 @@ func TestSecretByNameMatchesDropSecret(t *testing.T) {
 		if err := db.QueryRow(inMemoryStorage(query), args...).Scan(&found); err != nil {
 			t.Fatalf("lookup %q: %v", configured, err)
 		}
-		if _, err := db.Exec(`DROP SECRET "` + configured + `"`); err != nil {
+		if _, err := db.Exec(strings.Replace("DROP SECRET <name>", "<name>", sqlbuild.QuoteIdentifier(configured), 1)); err != nil {
 			t.Fatalf("drop %q: %v", configured, err)
 		}
 		var remaining int
@@ -113,7 +114,7 @@ func TestSecretNameFilterListsOnlyTheResolvedSecret(t *testing.T) {
 			"missing":  "",
 		} {
 			filter := inMemoryStorage(SecretNameFilter(configured))
-			rows, err := db.Query("SELECT name FROM duckdb_secrets() WHERE storage = 'memory' AND " + filter + " ORDER BY name")
+			rows, err := db.Query(strings.Replace("SELECT name FROM duckdb_secrets() WHERE storage = 'memory' AND <filter> ORDER BY name", "<filter>", filter, 1))
 			if err != nil {
 				t.Fatalf("list %q: %v", configured, err)
 			}
