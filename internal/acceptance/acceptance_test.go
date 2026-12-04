@@ -15,6 +15,7 @@ import (
 
 	mdsql "github.com/motherduckdb/terraform-provider-motherduck/internal/client/sql"
 	"github.com/motherduckdb/terraform-provider-motherduck/internal/provider"
+	"github.com/motherduckdb/terraform-provider-motherduck/internal/sqlbuild"
 
 	"github.com/hashicorp/terraform-plugin-framework/providerserver"
 	"github.com/hashicorp/terraform-plugin-go/tfprotov6"
@@ -208,7 +209,7 @@ resource "motherduck_view" "test" {
 				ImportStateVerifyIgnore: []string{"query"},
 				// The server canonicalizes SQL. Verify recovered SQL explicitly
 				// instead of silently excluding it from the import contract.
-				ImportStateCheck: checkImportedViewQuery(probe, "2"),
+				ImportStateCheck: checkImportedViewQuery(probe, databaseName, schemaName, "2"),
 			},
 			{
 				Config: strings.Replace(config, fmt.Sprintf("%q", viewQuery), fmt.Sprintf("%q", updatedViewQuery), 1),
@@ -224,7 +225,7 @@ resource "motherduck_view" "test" {
 			{
 				ResourceName: "motherduck_view.test", ImportState: true,
 				ImportStateVerify: true, ImportStateVerifyIgnore: []string{"query"},
-				ImportStateCheck: checkImportedViewQuery(probe, "1"),
+				ImportStateCheck: checkImportedViewQuery(probe, databaseName, schemaName, "1"),
 			},
 			{
 				Config: config,
@@ -284,14 +285,26 @@ resource "motherduck_view" "test" {
 	})
 }
 
-func checkImportedViewQuery(probe *mdsql.Client, want string) resource.ImportStateCheckFunc {
+// checkImportedViewQuery runs the recovered SQL as the body of a view in the
+// imported view's database and schema, which is how motherduck_view uses it.
+// DuckDB 2.0 stores a view without the qualifier of its own database, so the
+// recovered SQL names tables relative to that database and can fail when run
+// on its own from another default database.
+func checkImportedViewQuery(probe *mdsql.Client, database, schemaName, want string) resource.ImportStateCheckFunc {
 	return func(states []*terraform.InstanceState) error {
 		if len(states) != 1 || states[0].Attributes["query"] == "" {
 			return fmt.Errorf("import must recover one view with its SQL")
 		}
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 		defer cancel()
-		got, err := probe.ScalarString(ctx, "SELECT count(*)::VARCHAR FROM ("+states[0].Attributes["query"]+") AS imported_view")
+		checkView := sqlbuild.QuoteIdentifier(database) + "." + sqlbuild.QuoteIdentifier(schemaName) + "." + sqlbuild.QuoteIdentifier("tf_acc_imported_view_check")
+		if err := probe.Exec(ctx, "CREATE OR REPLACE VIEW "+checkView+" AS "+states[0].Attributes["query"]); err != nil {
+			return fmt.Errorf("create view from imported SQL: %w", err)
+		}
+		got, err := probe.ScalarString(ctx, "SELECT count(*)::VARCHAR FROM "+checkView)
+		if dropErr := probe.Exec(ctx, "DROP VIEW IF EXISTS "+checkView); dropErr != nil && err == nil {
+			err = fmt.Errorf("drop imported SQL check view: %w", dropErr)
+		}
 		if err != nil {
 			return fmt.Errorf("execute imported view SQL: %w", err)
 		}
