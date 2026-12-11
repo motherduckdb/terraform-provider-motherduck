@@ -15,7 +15,7 @@ A workspace selects Terraform state. The SQL token selects the database owner.
 
 | Intent | Terraform block | Example |
 | --- | --- | --- |
-| Check who is connected | `data "motherduck_current_user"` | [Read-only identity check](https://github.com/motherduckdb/terraform-provider-motherduck/tree/main/examples/identity-check) |
+| Check who is connected | `data "motherduck_current_user"` | [Read-only identity check](https://github.com/motherduckdb/terraform-provider-motherduck/tree/v0.4.6/examples/identity-check) |
 | Look up a required database | `data "motherduck_database"` | [Fail if it is missing](../data-sources/database.md) |
 | Find zero or more databases | `data "motherduck_databases"` | [Filter the catalog](../data-sources/databases.md) |
 | Manage a database | `resource "motherduck_database"` | [Create or import](../resources/database.md) |
