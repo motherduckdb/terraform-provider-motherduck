@@ -104,7 +104,7 @@ gpg_batch \
 
 # The Registry requires a binary signature. Fail loudly rather than publishing
 # an armored file that would be rejected after the release is already created.
-if head -c 30 "${signature_file}" | grep -q -- "-----BEGIN"; then
+if head -c 30 "${signature_file}" | LC_ALL=C grep -a -- "-----BEGIN" >/dev/null; then
   echo "Signature ${signature_file} is ASCII-armored. The Registry requires a binary signature." >&2
   exit 1
 fi

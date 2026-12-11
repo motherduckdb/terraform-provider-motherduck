@@ -80,7 +80,7 @@ if actual="$(run_audit '\ntf_share_a, tf_share_b\n\ntf_snap\n' 2>&1)"; then
   exit 1
 fi
 for want in "databases: none" "owned_shares: tf_share_a, tf_share_b" "secrets: none" "named_snapshots: tf_snap"; do
-  if ! printf '%s\n' "${actual}" | grep -qxF "${want}"; then
+  if ! grep -qxF "${want}" <<<"${actual}"; then
     echo "Expected audit output to contain '${want}'" >&2
     exit 1
   fi
@@ -90,7 +90,7 @@ if actual="$(run_audit '\n\n' 2>&1)"; then
   echo "Expected a truncated result set to fail the audit" >&2
   exit 1
 fi
-if ! printf '%s\n' "${actual}" | grep -q 'secrets expected 1 result, got 0'; then
+if ! grep -q 'secrets expected 1 result, got 0' <<<"${actual}"; then
   echo "Expected the missing scalar result to be identified" >&2
   exit 1
 fi
@@ -99,7 +99,7 @@ if actual="$(run_audit '\n\n\n\n\n' 2>&1)"; then
   echo "Expected an oversized result set to fail the audit" >&2
   exit 1
 fi
-if ! printf '%s\n' "${actual}" | grep -q 'named_snapshots expected 1 result, got 2'; then
+if ! grep -q 'named_snapshots expected 1 result, got 2' <<<"${actual}"; then
   echo "Expected the oversized scalar result to be identified" >&2
   exit 1
 fi
@@ -109,11 +109,11 @@ for label in databases owned_shares secrets named_snapshots; do
     echo "Expected a failed ${label} read to fail the audit" >&2
     exit 1
   fi
-  if ! printf '%s\n' "${actual}" | grep -q "failed while reading ${label}"; then
+  if ! grep -q "failed while reading ${label}" <<<"${actual}"; then
     echo "Expected the failed read to be identified" >&2
     exit 1
   fi
-  if printf '%s\n' "${actual}" | grep -q "^${label}: none$"; then
+  if grep -q "^${label}: none$" <<<"${actual}"; then
     echo "A failed read must not be reported as clean" >&2
     exit 1
   fi
@@ -187,7 +187,7 @@ if actual="$(SWEEP_LEAVE_OBJECTS=1 SWEEP_CALLS="${test_dir}/sweep_calls" MOTHERD
   echo "Expected a sweep that leaves objects behind to fail" >&2
   exit 1
 fi
-if ! printf '%s\n' "${actual}" | grep -q 'sweep left MotherDuck objects'; then
+if ! grep -q 'sweep left MotherDuck objects' <<<"${actual}"; then
   echo "Expected the incomplete sweep to be reported" >&2
   exit 1
 fi
