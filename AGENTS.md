@@ -9,6 +9,8 @@ Repository-specific guidance for coding agents working on the MotherDuck Terrafo
 - Treat `internal/` as implementation detail, not as a stable public Go API.
 - Preserve the public provider source address: `registry.terraform.io/motherduckdb/motherduck`.
 
+For help writing Terraform configurations, start with [the automation guide](docs/guides/automation.md), [the reference index](llms.txt), and [the examples](examples/README.md). Check the installed provider schema against the project lock file. The default branch can include unreleased changes.
+
 ## Where Things Are
 
 - `internal/provider`: provider configuration, registration, and the hermetic `TestContract*` lifecycle tests (build tag `contract`).

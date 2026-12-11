@@ -286,7 +286,7 @@ HCL
   TF_CLI_CONFIG_FILE="${cli_config}" "${TERRAFORM_BIN}" -chdir="${work_dir}" validate
   validated_count=$((validated_count + 1))
 
-  if [[ "${relative_dir}" == examples/data-sources/* || "${relative_dir}" == examples/share-access-audit || "${relative_dir}" == examples/role-access-audit ]]; then
+  if [[ "${relative_dir}" == examples/data-sources/* || "${relative_dir}" == examples/identity-check || "${relative_dir}" == examples/share-access-audit || "${relative_dir}" == examples/role-access-audit ]]; then
     echo "==> Skipping offline plan for ${relative_dir}. Terraform reads data sources during plan"
     continue
   fi
@@ -317,6 +317,11 @@ HCL
     jq -e '[.resource_changes[]? | select(.mode == "managed" and .change.actions == ["create"])] | length > 0' >/dev/null
 
   case "${relative_dir}" in
+    examples/provider)
+      TF_CLI_CONFIG_FILE="${cli_config}" "${TERRAFORM_BIN}" -chdir="${work_dir}" show -json "${work_dir}/example.tfplan" |
+        jq -e '([.resource_changes[] | select(.mode == "managed") | .address] == ["motherduck_database.analytics"]) and
+          (.planned_values.outputs.database_name.value == "tf_quickstart_analytics")' >/dev/null
+      ;;
     examples/access-control)
       # Omitted platform_role creates no inheritance grant. Repeated members and
       # shares each produce one resource rather than duplicate map-key errors.

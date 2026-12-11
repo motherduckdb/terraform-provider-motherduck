@@ -21,6 +21,7 @@ func All() []func() resource.Resource {
 		NewDiveResource,
 		NewDiveGrantResource,
 		NewGuideResource,
+		NewGuideGrantResource,
 		NewFlightResource,
 		NewFlightGrantResource,
 		NewFlightRunResource,

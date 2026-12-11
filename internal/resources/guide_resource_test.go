@@ -241,6 +241,8 @@ func TestGuideRemoteDeletion(t *testing.T) {
 		{"not authorized", &duckdb.Error{Type: duckdb.ErrorTypeCatalog, Msg: "Catalog Error: Could not find Guide or not authorized"}, false},
 		{"permission", &duckdb.Error{Type: duckdb.ErrorTypeCatalog, Msg: "Catalog Error: Permission denied"}, false},
 		{"dependency", &duckdb.Error{Type: duckdb.ErrorTypeCatalog, Msg: "Catalog Error: Could not find guide reference"}, false},
+		{"missing function", &duckdb.Error{Type: duckdb.ErrorTypeCatalog, Msg: "Catalog Error: Table Function with name md_get_guide does not exist!"}, false},
+		{"missing reference", &duckdb.Error{Type: duckdb.ErrorTypeCatalog, Msg: "Catalog Error: Referenced database not found"}, false},
 		{"dependency, capitalized", &duckdb.Error{Type: duckdb.ErrorTypeCatalog, Msg: "Catalog Error: Could not find Guide reference"}, false},
 		{"untyped", errors.New("Catalog Error: Could not find guide"), false},
 		{"transport", context.DeadlineExceeded, false},

@@ -113,6 +113,11 @@ required functions. Set one of these to fail instead:
 - `MD_TF_ACC_REQUIRE_DIVE_FLIGHT_BLUEPRINT`
 - `MD_TF_ACC_REQUIRE_OBJECT_STORAGE_LISTING`
 
+Set `MD_TF_ACC_ENABLE_GUIDE_GRANTS=1` with `make test-live-guide` to
+exercise Guide sharing and recreation after deletion. This creates a temporary
+role without members. Use a disposable organization and a read-write token
+with permission to create roles and share Guides.
+
 Other plan-gated targets: `make test-live-iceberg` (needs
 `MOTHERDUCK_ICEBERG_SECRET` and `MOTHERDUCK_ICEBERG_DEFAULT_SCHEMA`) and
 `make test-live-secure-views` (Business or Enterprise plan, or an active trial).

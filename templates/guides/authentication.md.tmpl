@@ -11,6 +11,13 @@ Choose credentials for the job each Terraform root performs. Warehouse objects
 belong to the account authenticated by the SQL token. Organization administration
 uses a separate REST credential.
 
+## Check before you create
+
+Run the [identity check](https://github.com/motherduckdb/terraform-provider-motherduck/tree/main/examples/identity-check)
+with the SQL token you plan to use. Check the returned username against
+the owner you expect. A successful check verifies the connection, but
+does not test write permission or the REST credential.
+
 ## Select the credential
 
 | Root manages | Required environment | Account requirement |
@@ -18,10 +25,12 @@ uses a separate REST credential.
 | Databases, schemas, tables, views, shares, secrets, snapshots | `MOTHERDUCK_TOKEN` | Read-write token for the intended owner |
 | SQL roles and role assignments | `MOTHERDUCK_TOKEN` | SQL identity with the required role-administration permissions |
 | Service accounts, tokens, Duckling settings | `MOTHERDUCK_ADMIN_TOKEN` | Organization admin credential accepted by the REST API |
+| Guide, Dive, and Flight grants | `MOTHERDUCK_TOKEN` | Read-write token with permission to manage grants on the object |
+| [Short-lived tokens](../ephemeral-resources/short_lived_token.md) | `MOTHERDUCK_ADMIN_TOKEN` | The REST credential selects the identity that receives the token |
 | Tenant databases plus reader provisioning | Both | Writer SQL token and organization admin credential |
 
 Use `provider "motherduck" {}` to read credentials from the environment. Explicit `token` and
-`admin_token` arguments override their respective environment defaults. Prefer
+`admin_token` arguments with nonempty values override their respective environment defaults. Prefer
 secret-manager injection so credentials do not appear in source or shell history.
 See [MotherDuck authentication](https://motherduck.com/docs/key-tasks/authenticating-and-connecting-to-motherduck/authenticating-to-motherduck/)
 for obtaining a SQL token and the

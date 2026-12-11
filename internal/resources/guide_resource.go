@@ -176,7 +176,7 @@ func (r *guideResource) Schema(ctx context.Context, req resource.SchemaRequest, 
 			"access": schema.StringAttribute{
 				Optional:            true,
 				Computed:            true,
-				MarkdownDescription: "Guide access: `user`, `organization`, or the experimental `role`. Adding organization access requires administrator permission, and the Guide owner can remove it. `role` requires a MotherDuck SQL session whose `MD_SET_GUIDE_ACCESS` accepts `role_names`, which production MotherDuck does not offer yet. Removing a configured value keeps the last applied access.",
+				MarkdownDescription: "Use `organization` to grant organization-wide read access or `user` to remove it. Direct user and role grants are independent. Omit this argument when managing the organization grant with `motherduck_guide_grant`. The experimental `role` mode requires `MD_SET_GUIDE_ACCESS` with `role_names`.",
 				PlanModifiers:       stringUseStateForUnknown(),
 				Validators: []validator.String{stringEnumValidator{
 					name:   "MotherDuck Guide access",
@@ -187,7 +187,7 @@ func (r *guideResource) Schema(ctx context.Context, req resource.SchemaRequest, 
 				Optional:            true,
 				Computed:            true,
 				ElementType:         types.StringType,
-				MarkdownDescription: "Experimental. Roles that can read the Guide when `access = \"role\"`. The configured set replaces the previous role audience. Refresh reads it from the Guide's `access_role_names` column.",
+				MarkdownDescription: "Experimental role audience for sessions that support `access = \"role\"`. For individual role grants use `motherduck_guide_grant`.",
 			},
 			"owner_id": schema.StringAttribute{
 				Computed:            true,
@@ -242,11 +242,8 @@ func (r *guideResource) Create(ctx context.Context, req resource.CreateRequest, 
 	if resp.Diagnostics.HasError() {
 		return
 	}
-	roleAccess := !plan.Access.IsNull() && !plan.Access.IsUnknown() && plan.Access.ValueString() == "role"
-	// Check role support before creating so an unsupported audience never
-	// leaves a Guide behind.
-	if roleAccess && (!r.sqlFunctionAvailable(ctx, client, &resp.Diagnostics, "md_set_guide_access", "motherduck_guide") ||
-		!guideRoleAccessAvailable(ctx, client, &resp.Diagnostics)) {
+	roleAccess := plan.Access.ValueString() == "role"
+	if roleAccess && !r.checkGuideAccess(ctx, client, plan.Access, plan.RoleNames, &resp.Diagnostics) {
 		return
 	}
 	args := map[string]string{
@@ -328,6 +325,13 @@ func (r *guideResource) Update(ctx context.Context, req resource.UpdateRequest, 
 		plannedRoleNames = state.RoleNames
 	}
 
+	accessChanged := !plan.Access.IsNull() && !plan.Access.IsUnknown() &&
+		(!plan.Access.Equal(state.Access) || !plannedRoleNames.Equal(state.RoleNames))
+	// Reject unsupported access before changing metadata or appending a version.
+	if accessChanged && !r.checkGuideAccess(ctx, client, plan.Access, plannedRoleNames, &resp.Diagnostics) {
+		return
+	}
+
 	versionChanged := !plan.Content.Equal(state.Content) ||
 		!guideReferencesEquivalent(ctx, plan.References, state.References) ||
 		!plan.ChangeComment.Equal(state.ChangeComment) ||
@@ -380,9 +384,7 @@ func (r *guideResource) Update(ctx context.Context, req resource.UpdateRequest, 
 		}
 	}
 
-	if (!plan.Access.Equal(state.Access) || !plannedRoleNames.Equal(state.RoleNames)) &&
-		!plan.Access.IsNull() && !plan.Access.IsUnknown() &&
-		!r.setGuideAccess(ctx, client, state.ID, plan.Access, plannedRoleNames, &resp.Diagnostics) {
+	if accessChanged && !r.setGuideAccess(ctx, client, state.ID, plan.Access, plannedRoleNames, &resp.Diagnostics) {
 		if versionChanged {
 			r.keepAppliedGuideUpdate(ctx, plan, resp)
 		}
@@ -446,9 +448,6 @@ func (r *guideResource) ImportState(ctx context.Context, req resource.ImportStat
 // ignores letter case. Do not classify permission or missing-reference
 // failures as remote deletion.
 func isGuideNotFound(err error) bool {
-	if isNotFound(err) {
-		return true
-	}
 	var duckErr *duckdb.Error
 	return errors.As(err, &duckErr) && duckErr.Type == duckdb.ErrorTypeCatalog && strings.EqualFold(strings.TrimSpace(duckErr.Msg), "Catalog Error: Could not find guide")
 }
@@ -504,6 +503,17 @@ func (r *guideResource) readGuide(ctx context.Context, model *guideModel, diags 
 	return !diags.HasError()
 }
 
+func (r *guideResource) checkGuideAccess(ctx context.Context, client providerctx.SQLClient, access types.String, roles types.Set, diags *diag.Diagnostics) bool {
+	if !r.sqlFunctionAvailable(ctx, client, diags, "md_set_guide_access", "motherduck_guide") {
+		return false
+	}
+	if access.ValueString() != "role" {
+		return true
+	}
+	validateGuideRoleAccess(ctx, access, roles, diags)
+	return !diags.HasError() && guideRoleAccessAvailable(ctx, client, diags)
+}
+
 func (r *guideResource) setGuideAccess(
 	ctx context.Context,
 	client providerctx.SQLClient,
@@ -511,17 +521,11 @@ func (r *guideResource) setGuideAccess(
 	roleNames types.Set,
 	diags *diag.Diagnostics,
 ) bool {
-	if !r.sqlFunctionAvailable(ctx, client, diags, "md_set_guide_access", "motherduck_guide") {
-		return false
-	}
 	args := map[string]string{
 		"id":     guideUUIDArg(id),
 		"access": sqlbuild.StringLiteral(access.ValueString()),
 	}
 	if access.ValueString() == "role" {
-		if !guideRoleAccessAvailable(ctx, client, diags) {
-			return false
-		}
 		names, ok := guideRoleNamesArg(ctx, roleNames, diags)
 		if !ok {
 			return false
@@ -561,11 +565,8 @@ func (r *guideResource) readGuideRoleNames(
 	return value
 }
 
-// guideRoleAccessAvailable reports whether the session supports role-scoped
-// Guide access. Production MotherDuck supports only user and organization
-// access. The planned role design adds a role_names parameter to
-// MD_CREATE_GUIDE and MD_SET_GUIDE_ACCESS and an access_role_names column to
-// Guide rows, so the provider probes for the parameter.
+// The experimental inline role audience is distinct from individual grants.
+// Only sessions exposing the role_names argument can replace that audience.
 func guideRoleAccessAvailable(ctx context.Context, client sqlfunc.Exister, diags *diag.Diagnostics) bool {
 	available, err := sqlfunc.ParameterExists(ctx, client, "md_set_guide_access", "role_names")
 	if err != nil {
@@ -575,7 +576,7 @@ func guideRoleAccessAvailable(ctx context.Context, client sqlfunc.Exister, diags
 	if !available {
 		diags.AddError(
 			"MotherDuck Guide role access unavailable",
-			"MD_SET_GUIDE_ACCESS does not accept role_names in the current MotherDuck SQL session, so role-scoped Guide access is not available. Use `access = \"user\"` or `access = \"organization\"`.",
+			"MD_SET_GUIDE_ACCESS does not accept role_names in this session. Omit role_names and use one motherduck_guide_grant with grantee_type = \"role\" per role. Set access = \"user\" to keep organization-wide access off.",
 		)
 		return false
 	}

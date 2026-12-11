@@ -1,91 +1,51 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1320" height="580" viewBox="0 0 1320 580" role="img" aria-labelledby="title desc">
-<title id="title">Layered warehouse</title><desc id="desc">One writer account owns raw, transform, and marts databases. A pipeline loads raw orders. The Terraform-managed orders_latest view deduplicates them. The pipeline then refreshes the daily_revenue table. BI connects with the writer&#x27;s read-scaling token, which can read every layer through the writer&#x27;s read pool.</desc>
-<rect width="1320" height="580" fill="#F8F8F7"/>
-<g transform="translate(32 30) scale(1.2)">
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="527" viewBox="0 0 1000 527" role="img" aria-labelledby="title description">
+<title id="title">How a revised order reaches the mart</title>
+<desc id="description">The writer owns all three layers. The latest revision of each order feeds a daily aggregate. BI with the writer’s read-scaling token can read every layer.</desc>
+<rect width="100%" height="100%" fill="#F4EFEA"/>
+<g transform="translate(31 23) scale(1.44)"><svg width="25" height="25" viewBox="0 0 25 25" fill="none" xmlns="http://www.w3.org/2000/svg">
 <path d="M1.22059 15.1467C1.22059 15.1467 8.01485 19.8856 8.42868 20.1226C8.82772 20.3586 9.41175 20.4144 9.92426 20.2199C10.4373 20.0253 10.822 19.5805 10.9359 19.1357C11.0642 18.6909 12.617 10.6847 12.617 10.6847C12.6313 10.5736 12.6737 10.2542 12.5026 9.94812C12.2604 9.53144 11.7193 9.30927 11.2349 9.44753C10.9684 9.52492 10.7401 9.69835 10.5941 9.9343C10.5083 10.0869 10.3519 10.3376 10.0668 10.5598C9.85323 10.7267 9.63964 10.8239 9.54 10.8654C8.67087 11.2134 7.7021 10.9212 7.14668 10.2265C6.80484 9.79556 6.19221 9.62869 5.65061 9.83704C5.39458 9.93693 5.17744 10.1165 5.03124 10.3492C4.88505 10.5819 4.81755 10.8555 4.8387 11.1295C4.93882 11.9915 4.44013 12.853 3.5567 13.2006C3.10486 13.3735 2.60777 13.3883 2.14645 13.2425C2.04633 13.2144 1.69067 13.1314 1.33453 13.3259C0.893055 13.5481 0.665165 14.0764 0.77911 14.5488C0.864449 14.8683 1.12094 15.0771 1.22059 15.1467Z" fill="#FF9538"/>
 <path d="M12.5454 4.76395C12.5454 4.76395 14.9673 12.5751 15.138 12.9923C15.3092 13.4233 15.7363 13.8123 16.2632 13.9649C16.7905 14.1179 17.3745 13.993 17.7449 13.7151C18.1154 13.4371 24.369 8.03022 24.369 8.03022C24.563 7.86085 24.6937 7.63051 24.7394 7.37706C24.8109 6.90459 24.5115 6.404 24.0558 6.22331C23.7937 6.12714 23.5059 6.12714 23.2438 6.22331C23.087 6.29291 22.8019 6.39017 22.4458 6.404C22.1611 6.4183 21.9475 6.36252 21.8336 6.33439C20.9359 6.0841 20.3375 5.27838 20.3375 4.40257C20.3288 4.12912 20.2329 3.86562 20.0637 3.65058C19.8946 3.43554 19.6611 3.28023 19.3974 3.20734C18.8276 3.0543 18.2436 3.29077 17.9447 3.74942C17.4741 4.49983 16.5483 4.87504 15.6367 4.62474C15.1523 4.486 14.7533 4.19423 14.4973 3.81902C14.4257 3.73511 14.1979 3.45716 13.7993 3.38803C13.3149 3.3046 12.7876 3.58255 12.5883 4.01354C12.4315 4.34727 12.5168 4.65239 12.5454 4.76395Z" fill="#FF9538"/>
-</g>
-<text x="72" y="54" fill="#383838" font-family="Inter, Arial, sans-serif" font-size="24" font-weight="600">Layered warehouse</text>
-<text x="34" y="89" fill="#666666" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="400">Terraform defines the layers. The pipeline loads and refreshes them.</text>
-<polyline points="1041.640625,45 1075.640625,45" fill="none" stroke="#383838" stroke-width="2"/>
-<polygon points="1075.640625,45 1067.640625,40 1067.640625,50" fill="#383838"/>
-<text x="1083.640625" y="49" fill="#666666" font-family="Inter, Arial, sans-serif" font-size="13" font-weight="400">Data flow</text>
-<polyline points="1167.75,45 1201.75,45" fill="none" stroke="#3F7FA8" stroke-width="2"/>
-<text x="1209.75" y="49" fill="#3F7FA8" font-family="Inter, Arial, sans-serif" font-size="13" font-weight="400">Read access</text>
-<rect x="36" y="234" width="132" height="60" rx="4" fill="#FFFFFF" stroke="#383838"/>
-<polyline points="57,264 148,264" fill="none" stroke="#068475" stroke-width="2"/>
-<rect x="53" y="254" width="20" height="20" rx="3" fill="#FFFFFF" stroke="#068475"/>
-<rect x="94" y="254" width="20" height="20" rx="3" fill="#D0EEE8" stroke="#068475"/>
-<rect x="135" y="254" width="20" height="20" rx="3" fill="#50C7B7" stroke="#068475"/>
-<text x="67.36328125" y="324" fill="#383838" font-family="Inter, Arial, sans-serif" font-size="18" font-weight="600">Pipeline</text>
-<text x="36.4296875" y="346" fill="#666666" font-family="Inter, Arial, sans-serif" font-size="14" font-weight="400">loads and refreshes</text>
-<rect x="216" y="124" width="924" height="424" rx="5" fill="#F4EFEA" stroke="#C5BBB1"/>
-<ellipse cx="242.5" cy="149.5" rx="6.5" ry="6.5" fill="#383838" stroke="#383838"/>
-<polyline points="232,168 232,164 238,160 247,160 253,164 253,168" fill="none" stroke="#383838" stroke-width="2"/>
-<text x="264" y="164" fill="#383838" font-family="Inter, Arial, sans-serif" font-size="20" font-weight="600">Writer account</text>
-<text x="419.2734375" y="162" fill="#666666" font-family="Inter, Arial, sans-serif" font-size="14" font-weight="400">one identity for every layer</text>
-<ellipse cx="330.0" cy="297.0" rx="62.0" ry="13.0" fill="#FAF175" stroke="#383838"/>
-<rect x="268" y="227" width="124" height="70" rx="0" fill="#FAF175" stroke="#FAF175"/>
-<polyline points="268,227 268,297" fill="none" stroke="#383838" stroke-width="1"/>
-<polyline points="392,227 392,297" fill="none" stroke="#383838" stroke-width="1"/>
-<ellipse cx="330.0" cy="227.0" rx="62.0" ry="13.0" fill="#FFF9BF" stroke="#383838"/>
-<polyline points="287,259 373,259" fill="none" stroke="#B8A65C" stroke-width="1"/>
-<polyline points="287,278 373,278" fill="none" stroke="#B8A65C" stroke-width="1"/>
-<text x="309.38671875" y="344" fill="#383838" font-family="Inter, Arial, sans-serif" font-size="20" font-weight="600">Raw</text>
-<text x="290.296875" y="366" fill="#666666" font-family="Inter, Arial, sans-serif" font-size="14" font-weight="400">orders table</text>
-<ellipse cx="610.0" cy="297.0" rx="62.0" ry="13.0" fill="#FAF175" stroke="#383838"/>
-<rect x="548" y="227" width="124" height="70" rx="0" fill="#FAF175" stroke="#FAF175"/>
-<polyline points="548,227 548,297" fill="none" stroke="#383838" stroke-width="1"/>
-<polyline points="672,227 672,297" fill="none" stroke="#383838" stroke-width="1"/>
-<ellipse cx="610.0" cy="227.0" rx="62.0" ry="13.0" fill="#FFF9BF" stroke="#383838"/>
-<polyline points="567,259 653,259" fill="none" stroke="#B8A65C" stroke-width="1"/>
-<polyline points="567,278 653,278" fill="none" stroke="#B8A65C" stroke-width="1"/>
-<text x="559.9296875" y="344" fill="#383838" font-family="Inter, Arial, sans-serif" font-size="20" font-weight="600">Transform</text>
-<text x="549.95703125" y="366" fill="#666666" font-family="Inter, Arial, sans-serif" font-size="14" font-weight="400">orders_latest view</text>
-<ellipse cx="890.0" cy="297.0" rx="62.0" ry="13.0" fill="#FAF175" stroke="#383838"/>
-<rect x="828" y="227" width="124" height="70" rx="0" fill="#FAF175" stroke="#FAF175"/>
-<polyline points="828,227 828,297" fill="none" stroke="#383838" stroke-width="1"/>
-<polyline points="952,227 952,297" fill="none" stroke="#383838" stroke-width="1"/>
-<ellipse cx="890.0" cy="227.0" rx="62.0" ry="13.0" fill="#FFF9BF" stroke="#383838"/>
-<polyline points="847,259 933,259" fill="none" stroke="#B8A65C" stroke-width="1"/>
-<polyline points="847,278 933,278" fill="none" stroke="#B8A65C" stroke-width="1"/>
-<text x="861.9453125" y="344" fill="#383838" font-family="Inter, Arial, sans-serif" font-size="20" font-weight="600">Marts</text>
-<text x="826.56640625" y="366" fill="#666666" font-family="Inter, Arial, sans-serif" font-size="14" font-weight="400">daily_revenue table</text>
-<polyline points="174,264 260,264" fill="none" stroke="#383838" stroke-width="2"/>
-<polygon points="260,264 252,259 252,269" fill="#383838"/>
-<rect x="195.40625" y="236" width="43.1875" height="21" rx="3" fill="#F8F8F7" stroke="none"/>
-<text x="200.40625" y="251" fill="#666666" font-family="Inter, Arial, sans-serif" font-size="13" font-weight="400">loads</text>
-<polyline points="400,264 540,264" fill="none" stroke="#383838" stroke-width="2"/>
-<polygon points="540,264 532,259 532,269" fill="#383838"/>
-<rect x="431.70703125" y="236" width="76.5859375" height="21" rx="3" fill="#F4EFEA" stroke="none"/>
-<text x="436.70703125" y="251" fill="#666666" font-family="Inter, Arial, sans-serif" font-size="13" font-weight="400">view reads</text>
-<polyline points="680,264 820,264" fill="none" stroke="#383838" stroke-width="2"/>
-<polygon points="820,264 812,259 812,269" fill="#383838"/>
-<rect x="715.8515625" y="236" width="68.296875" height="21" rx="3" fill="#F4EFEA" stroke="none"/>
-<text x="720.8515625" y="251" fill="#666666" font-family="Inter, Arial, sans-serif" font-size="13" font-weight="400">refreshes</text>
-<polyline points="268,384 268,394 952,394 952,384" fill="none" stroke="#3F7FA8" stroke-width="2"/>
-<polyline points="610,394 610,452 972,452" fill="none" stroke="#3F7FA8" stroke-width="2"/>
-<polyline points="960,452 982,452" fill="none" stroke="#3F7FA8" stroke-width="2"/>
-<polygon points="982,452 974,447 974,457" fill="#3F7FA8"/>
-<rect x="672.72265625" y="402" width="234.5546875" height="21" rx="3" fill="#F4EFEA" stroke="none"/>
-<text x="677.72265625" y="417" fill="#3F7FA8" font-family="Inter, Arial, sans-serif" font-size="13" font-weight="400">read-scaling token reads every layer</text>
-<rect x="1014" y="410" width="96" height="66" rx="6" fill="#CEEBFF" stroke="#6E9FBF"/>
-<rect x="1002" y="422" width="96" height="66" rx="6" fill="#CEEBFF" stroke="#6E9FBF"/>
-<rect x="990" y="434" width="96" height="66" rx="6" fill="#CEEBFF" stroke="#6E9FBF"/>
-<rect x="1016.88" y="451.16" width="42.24" height="31.68" rx="3" fill="#97D4FF" stroke="#6E9FBF"/>
-<text x="1006.84375" y="524" fill="#383838" font-family="Inter, Arial, sans-serif" font-size="18" font-weight="600">Read pool</text>
-<rect x="1206" y="411" width="108" height="82" rx="4" fill="#FFFFFF" stroke="#383838"/>
-<polyline points="1206,429 1314,429" fill="none" stroke="#383838" stroke-width="1"/>
-<ellipse cx="1217.5" cy="419.5" rx="1.5" ry="1.5" fill="#383838" stroke="#383838"/>
-<ellipse cx="1226.5" cy="419.5" rx="1.5" ry="1.5" fill="#383838" stroke="#383838"/>
-<ellipse cx="1235.5" cy="419.5" rx="1.5" ry="1.5" fill="#383838" stroke="#383838"/>
-<rect x="1224" y="463" width="11" height="19" rx="2" fill="#97D4FF" stroke="#97D4FF"/>
-<rect x="1244" y="446" width="11" height="36" rx="2" fill="#97D4FF" stroke="#97D4FF"/>
-<rect x="1264" y="455" width="11" height="27" rx="2" fill="#97D4FF" stroke="#97D4FF"/>
-<rect x="1284" y="438" width="11" height="44" rx="2" fill="#97D4FF" stroke="#97D4FF"/>
-<text x="1251.57421875" y="524" fill="#383838" font-family="Inter, Arial, sans-serif" font-size="18" font-weight="600">BI</text>
-<polyline points="1118,452 1198,452" fill="none" stroke="#383838" stroke-width="2"/>
-<polygon points="1198,452 1190,447 1190,457" fill="#383838"/>
-<rect x="1134.046875" y="420" width="55.90625" height="21" rx="3" fill="#F8F8F7" stroke="none"/>
-<text x="1139.046875" y="435" fill="#666666" font-family="Inter, Arial, sans-serif" font-size="13" font-weight="400">queries</text>
+</svg></g>
+<text x="80" y="52" text-anchor="start" font-family="Inter, Arial, DejaVu Sans, sans-serif" font-size="30" font-weight="700" fill="#383838">How a revised order reaches the mart</text>
+<path d="M32 464 H968" stroke="#CDC6BF" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round" fill="none"/>
+<path d="M32 496 H72" stroke="#383838" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" fill="none"/>
+<path d="M80 496 l-10 -6 v12 Z" stroke="#383838" stroke-width="1" stroke-linejoin="round" stroke-linecap="round" fill="#383838"/>
+<text x="92" y="502" text-anchor="start" font-family="Inter, Arial, DejaVu Sans, sans-serif" font-size="17" font-weight="400" fill="#595854">Data flow</text>
+<path d="M230 496 H270" stroke="#175F87" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" fill="none"/>
+<path d="M278 496 l-10 -6 v12 Z" stroke="#175F87" stroke-width="1" stroke-linejoin="round" stroke-linecap="round" fill="#175F87"/>
+<text x="290" y="502" text-anchor="start" font-family="Inter, Arial, DejaVu Sans, sans-serif" font-size="17" font-weight="400" fill="#595854">Read access</text>
+<text x="32" y="102" text-anchor="start" font-family="Aeonik Mono, Menlo, DejaVu Sans Mono, monospace" font-size="17" font-weight="700" fill="#595854">ONE WRITER ACCOUNT   /   THREE DATABASES</text>
+<rect x="36" y="133" width="242" height="125" rx="14" fill="#383838" stroke="#383838" stroke-width="2"/>
+<rect x="32" y="129" width="242" height="125" rx="14" fill="#FFFFFF" stroke="#383838" stroke-width="2"/>
+<text x="51" y="160" text-anchor="start" font-family="Aeonik Mono, Menlo, DejaVu Sans Mono, monospace" font-size="17" font-weight="700" fill="#595854">RAW</text>
+<text x="51" y="199" text-anchor="start" font-family="Inter, Arial, DejaVu Sans, sans-serif" font-size="23" font-weight="700" fill="#383838">orders</text>
+<text x="51" y="231" text-anchor="start" font-family="Inter, Arial, DejaVu Sans, sans-serif" font-size="18" font-weight="400" fill="#383838">All revisions</text>
+<path d="M153 268 V291" stroke="#175F87" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" fill="none"/>
+<rect x="381" y="133" width="242" height="125" rx="14" fill="#383838" stroke="#383838" stroke-width="2"/>
+<rect x="377" y="129" width="242" height="125" rx="14" fill="#CBEFE7" stroke="#383838" stroke-width="2"/>
+<text x="396" y="160" text-anchor="start" font-family="Aeonik Mono, Menlo, DejaVu Sans Mono, monospace" font-size="17" font-weight="700" fill="#595854">TRANSFORM</text>
+<text x="396" y="199" text-anchor="start" font-family="Inter, Arial, DejaVu Sans, sans-serif" font-size="23" font-weight="700" fill="#383838">orders_latest</text>
+<text x="396" y="231" text-anchor="start" font-family="Inter, Arial, DejaVu Sans, sans-serif" font-size="18" font-weight="400" fill="#383838">Latest per order</text>
+<path d="M498 268 V291" stroke="#175F87" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" fill="none"/>
+<rect x="726" y="133" width="242" height="125" rx="14" fill="#383838" stroke="#383838" stroke-width="2"/>
+<rect x="722" y="129" width="242" height="125" rx="14" fill="#CDE9FF" stroke="#383838" stroke-width="2"/>
+<text x="741" y="160" text-anchor="start" font-family="Aeonik Mono, Menlo, DejaVu Sans Mono, monospace" font-size="17" font-weight="700" fill="#595854">MARTS</text>
+<text x="741" y="199" text-anchor="start" font-family="Inter, Arial, DejaVu Sans, sans-serif" font-size="23" font-weight="700" fill="#383838">daily_revenue</text>
+<text x="741" y="231" text-anchor="start" font-family="Inter, Arial, DejaVu Sans, sans-serif" font-size="18" font-weight="400" fill="#383838">Completed orders</text>
+<path d="M843 268 V291" stroke="#175F87" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" fill="none"/>
+<path d="M286 195 H360" stroke="#383838" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" fill="none"/>
+<path d="M368 195 l-10 -6 v12 Z" stroke="#383838" stroke-width="1" stroke-linejoin="round" stroke-linecap="round" fill="#383838"/>
+<text x="327.0" y="182" text-anchor="middle" font-family="Inter, Arial, DejaVu Sans, sans-serif" font-size="16" font-weight="700" fill="#383838">filters</text>
+<path d="M631 195 H705" stroke="#383838" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" fill="none"/>
+<path d="M713 195 l-10 -6 v12 Z" stroke="#383838" stroke-width="1" stroke-linejoin="round" stroke-linecap="round" fill="#383838"/>
+<text x="672.0" y="182" text-anchor="middle" font-family="Inter, Arial, DejaVu Sans, sans-serif" font-size="16" font-weight="700" fill="#383838">sums</text>
+<path d="M153 291 H843 M498 291 V333" stroke="#175F87" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" fill="none"/>
+<path d="M153 266 l-6 10 h12 Z" stroke="#175F87" stroke-width="1" stroke-linejoin="round" stroke-linecap="round" fill="#175F87"/>
+<path d="M498 266 l-6 10 h12 Z" stroke="#175F87" stroke-width="1" stroke-linejoin="round" stroke-linecap="round" fill="#175F87"/>
+<path d="M843 266 l-6 10 h12 Z" stroke="#175F87" stroke-width="1" stroke-linejoin="round" stroke-linecap="round" fill="#175F87"/>
+<text x="513" y="319" text-anchor="start" font-family="Inter, Arial, DejaVu Sans, sans-serif" font-size="16" font-weight="700" fill="#175F87">queries</text>
+<rect x="299" y="345" width="406" height="91" rx="14" fill="#383838" stroke="#383838" stroke-width="2"/>
+<rect x="295" y="341" width="406" height="91" rx="14" fill="#CDE9FF" stroke="#383838" stroke-width="2"/>
+<text x="498.0" y="378" text-anchor="middle" font-family="Inter, Arial, DejaVu Sans, sans-serif" font-size="22" font-weight="700" fill="#383838">Writer’s read pool</text>
+<text x="498.0" y="408" text-anchor="middle" font-family="Inter, Arial, DejaVu Sans, sans-serif" font-size="18" font-weight="400" fill="#383838">BI can query all three databases</text>
 </svg>

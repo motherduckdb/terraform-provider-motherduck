@@ -202,16 +202,17 @@ def run_examples(token):
         plan(token)
         check(kind + " import and no-op")
 
-    # Role-scoped Guide access is detected by the role_names parameter on MD_SET_GUIDE_ACCESS.
-    available = sql("SELECT count(*)::VARCHAR FROM duckdb_functions() WHERE lower(function_name) = 'md_set_guide_access' AND list_contains(parameters, 'role_names')", token)
+    available = sql("SELECT count(*)::VARCHAR FROM duckdb_functions() WHERE lower(function_name) = 'md_list_guide_grantees'", token)
     path = "examples/data-sources/motherduck_guide_grantees/data-source.tf"
     if available == "0":
-        REPORT["examples"][path] = "UNAVAILABLE: MD_SET_GUIDE_ACCESS does not accept role_names"
-        print("UNAVAILABLE Guide grantees: MD_SET_GUIDE_ACCESS does not accept role_names", flush=True)
+        REPORT["examples"][path] = "UNAVAILABLE: MD_LIST_GUIDE_GRANTEES is unavailable"
+        print("UNAVAILABLE Guide grantees: MD_LIST_GUIDE_GRANTEES is unavailable", flush=True)
     else:
         grantees = sample(path).replace('"123e4567-e89b-42d3-a456-426614174000"', "motherduck_guide.revenue.id")
         (APP / "grantees.tf").write_text(grantees)
         tf(APP, "apply", "-auto-approve", "-input=false", token=token)
+        if tf(APP, "output", "-raw", "revenue_shared_with_organization", token=token).stdout.strip() != "false":
+            raise RuntimeError("The private example Guide has an unexpected organization grant")
         REPORT["examples"][path] = "PASS"
     save_report()
 

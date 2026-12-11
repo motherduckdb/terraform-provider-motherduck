@@ -15,7 +15,7 @@ infrastructure and application changes their own review and deployment cycles.
 A useful example is Wikipedia pageviews: a Flight ingests public data and a
 Dive presents it. The Blueprints starter already includes this workload.
 
-![Terraform first provisions the staging and production accounts. Pull requests deploy previews and a merge to main deploys staging, both under the staging account. An approved release deploys its exact tag under the separate production account.](https://raw.githubusercontent.com/motherduckdb/terraform-provider-motherduck/main/docs/assets/blueprints-promotion.png)
+![Terraform creates staging and production accounts. Pull requests deploy previews and main deploys staging. A published release deploys its exact tag to production.](https://raw.githubusercontent.com/motherduckdb/terraform-provider-motherduck/main/docs/assets/blueprints-promotion.png)
 
 ## Choose one owner for every object
 
@@ -62,6 +62,13 @@ Use [motherduck_dive_grantees](../data-sources/dive_grantees.md) and
 can open a Dive or run a Flight, regardless of which tool granted access. See
 [Use Blueprints with the MotherDuck Terraform provider](https://github.com/motherduckdb/motherduck-blueprints/blob/main/docs/use-with-terraform.md)
 for the Blueprints side.
+
+### Guide access
+
+Keep the Guide Markdown in the deployment package. To manage direct grants
+in Terraform, pass the deployed Guide UUID to [motherduck_guide_grant](../resources/guide_grant.md).
+Check [existing grants](../data-sources/guide_grantees.md) first. If your
+deployment sets organization-wide access, leave that grant with the same tool.
 
 ## 1. Provision deployment identities
 

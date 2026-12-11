@@ -15,7 +15,7 @@ This guide deploys one database and restricted share per customer, plus a reader
 account and read-scaling pool for each. The writer owns all tenant databases.
 The application never needs the writer token.
 
-![A pipeline writes Acme and Globex data through one central writer that owns both tenant databases and their restricted shares. Each share is granted to and attached by its own tenant reader account with a separate read pool. The backend authenticates users and routes queries to the matching reader.](https://raw.githubusercontent.com/motherduckdb/terraform-provider-motherduck/main/docs/assets/customer-facing-analytics.png)
+![The backend routes Acme and Globex to separate readers and shares under one writer. The sample query returns 42 events for Acme and 17 for Globex.](https://raw.githubusercontent.com/motherduckdb/terraform-provider-motherduck/main/docs/assets/customer-facing-analytics.png)
 
 ## What the example isolates
 

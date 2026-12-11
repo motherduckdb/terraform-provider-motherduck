@@ -75,14 +75,22 @@ Keep the provider introduction in `templates/index.md.tmpl` and guides in
 frontmatter. Resource templates add usage and lifecycle notes around the
 generated schema and example snippets.
 
-Architecture diagrams have PNG and SVG outputs under `templates/assets/`. Edit
-`scripts/render-docs-diagrams.py`, run it with Python and Pillow, then run
-`make docs`. Install the Inter font first so the PNGs match the SVGs. The script
-falls back to Arial or DejaVu Sans. Keep the shared visual grammar: dashed purple lines are Terraform
-provisioning, solid arrows are data or code movement, blue lines are read access,
-every arrow has a short verb, and each diagram has a legend for the line styles
-it uses. Update the guide's alt text when a diagram changes. PNG embeds use
-absolute raw GitHub URLs, so they render only after the assets reach `main`.
+Edit `scripts/render-docs-diagrams.py` to change the architecture diagrams.
+Run `uv run scripts/render-docs-diagrams.py`, then `make docs`. The renderer
+uses the same SVG for the editable diagram and the 2x PNG. Install Inter and
+Aeonik Mono when available or point `DIAGRAM_FONT_DIR` at local TTF or OTF
+files. The SVG also names system fallbacks. Keep licensed fonts out of Git.
+Use the complete MotherDuck illustration in `scripts/assets/` without
+modifying its paths.
+
+Review every diagram at README width. Use dashed purple arrows for Terraform
+provisioning, solid ink for data or code, and blue for read access. Label
+each connection with a verb and include a legend. Describe the diagram's
+meaning in the Markdown alt text. Registry images use absolute raw GitHub
+URLs and change when the assets reach `main`.
+
+`make docs` also builds `llms.txt` from the generated Markdown headings.
+Update `scripts/docs-index.py` to change its introductory links.
 
 `make docs-check` regenerates docs, fails on drift, and runs
 `tfplugindocs validate`. Registry documentation updates ship with the next

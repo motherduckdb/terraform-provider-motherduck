@@ -82,6 +82,39 @@ func TestGuideCreateRejectsRoleAccessWithoutRoleNamesParameter(t *testing.T) {
 	}
 }
 
+func TestGuideUpdateChecksRoleSupportBeforeAnyWrite(t *testing.T) {
+	ctx := t.Context()
+	client := &guideRoleSQL{scriptedAppSQL: &scriptedAppSQL{}}
+	res := &guideResource{baseResource: baseResource{provider: &providerctx.Context{SQL: client}}}
+	s := resourceSchema(t, res)
+	prior := guideModel{
+		ID: types.StringValue(testAppID), Title: types.StringValue("Guide"), Content: types.StringValue("v1"),
+		Access: types.StringValue("user"), RoleNames: types.SetNull(types.StringType),
+		References: types.ListNull(types.ObjectType{AttrTypes: guideReferenceAttrTypes()}),
+	}
+	state := tfsdk.State{Schema: s}
+	if d := state.Set(ctx, &prior); d.HasError() {
+		t.Fatal(d)
+	}
+	planned := prior
+	planned.Title = types.StringValue("Renamed")
+	planned.Content = types.StringValue("v2")
+	planned.Access = types.StringValue("role")
+	planned.RoleNames, _ = types.SetValueFrom(ctx, types.StringType, []string{"finance"})
+	plan := tfsdk.Plan{Schema: s}
+	if d := plan.Set(ctx, &planned); d.HasError() {
+		t.Fatal(d)
+	}
+	resp := resource.UpdateResponse{State: state}
+	res.Update(ctx, resource.UpdateRequest{Plan: plan, State: state}, &resp)
+	if !hasErrorSummary(resp.Diagnostics, "MotherDuck Guide role access unavailable") || !strings.Contains(resp.Diagnostics[0].Detail(), "motherduck_guide_grant") {
+		t.Fatalf("expected a grant migration hint, got %v", resp.Diagnostics)
+	}
+	if len(client.queries) != 0 || !resp.State.Raw.Equal(state.Raw) {
+		t.Fatalf("unsupported access must leave Guide untouched, queries = %v", client.queries)
+	}
+}
+
 func TestReadGuideSkipsRoleProbeForProductionAccessModes(t *testing.T) {
 	for _, access := range []string{"user", "organization"} {
 		t.Run(access, func(t *testing.T) {

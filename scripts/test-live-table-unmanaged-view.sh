@@ -81,7 +81,7 @@ if [[ "${view_query_exit}" -eq 0 ]]; then
   echo "Expected unmanaged view to fail after managed table replacement removed the label column" >&2
   exit 1
 fi
-printf '%s\n' "${view_query_output}" | grep -qi "label" || {
+grep -qi "label" <<<"${view_query_output}" || {
   echo "Expected unmanaged view failure to mention the removed label column" >&2
   printf '%s\n' "${view_query_output}" >&2
   exit 1

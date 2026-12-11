@@ -7,13 +7,14 @@ description: |-
 
 # Choose and run an example
 
-Each workflow below has a Registry guide that explains its configuration and
-lifecycle, and a complete runnable project on GitHub. The projects include
-Python, Node, SQL templates, and dependency locks. Links point at the v0.4.5
-release tag, except for the two examples added after that release, which point
-at `main`. They are examples, not published Terraform Registry modules.
+Choose a complete Terraform project below. Copy the whole directory,
+including SQL templates. The examples on individual resource pages are
+shorter snippets and can refer to objects you already own.
 
-| Goal | Registry guide | Complete v0.4.5 example |
+For a first connection, run the [read-only identity check](https://github.com/motherduckdb/terraform-provider-motherduck/tree/main/examples/identity-check).
+For an automated change, follow [plan changes with agents and CI](automation.md).
+
+| Goal | Registry guide | Project on GitHub |
 | --- | --- | --- |
 | First warehouse | [Create your first warehouse](getting-started.md) | [Simple warehouse](https://github.com/motherduckdb/terraform-provider-motherduck/tree/v0.4.5/examples/warehouses/simple) |
 | Dev/prod warehouse | [Warehouse layouts](warehouse-examples.md) and [environments](environments.md) | [Bootstrap and layered roots](https://github.com/motherduckdb/terraform-provider-motherduck/tree/v0.4.5/examples/warehouses) |

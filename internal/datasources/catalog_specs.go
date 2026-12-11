@@ -9,17 +9,15 @@ import (
 	"github.com/motherduckdb/terraform-provider-motherduck/internal/guideref"
 	"github.com/motherduckdb/terraform-provider-motherduck/internal/sqlbuild"
 	"github.com/motherduckdb/terraform-provider-motherduck/internal/sqlcatalog"
+	"github.com/motherduckdb/terraform-provider-motherduck/internal/tfvalidators"
 )
 
 type rowSpec struct {
 	name             string
 	description      string
 	requiredFunction string
-	// requiredParameter, when set, must be a named parameter of
-	// requiredFunction in the current session.
-	requiredParameter string
-	attrs             []string
-	requiredAttrs     []string
+	attrs            []string
+	requiredAttrs    []string
 	// attrDescriptions replaces the shared description of an attribute
 	// whose meaning depends on the data source.
 	attrDescriptions map[string]string
@@ -38,7 +36,7 @@ type rowSpec struct {
 	pagingMax int64
 	// validate, when set, checks a configuration at plan time beyond what
 	// the attribute validators can see.
-	validate    func(rowsModel) error
+	validate    func(rowsModel) *attributeConfigError
 	build       func(rowsModel) (string, error)
 	postProcess func([]map[string]any) []map[string]any
 }
@@ -259,12 +257,7 @@ func rowSpecs() []rowSpec {
 				return "", fmt.Errorf("dive_id is required")
 			}
 			args := map[string]string{"id": sqlbuild.StringLiteral(m.DiveID.ValueString()) + "::UUID"}
-			// MotherDuck fails a page that holds no versions, so the offset
-			// is applied in SQL and a page past the last version is empty.
-			suffix, err := windowedPaging(args, `"limit"`, 0, maxInteger, "version DESC", m)
-			if err != nil {
-				return "", err
-			}
+			suffix := diveVersionPaging(args, m)
 			return "SELECT * FROM MD_LIST_DIVE_VERSIONS" + sqlbuild.NamedArgs(args) + suffix, nil
 		}},
 		{name: "flights", description: "Lists MotherDuck Flights available to the current account. Callers with organization-wide Flight visibility can restrict results to their own Flights. MotherDuck returns up to 5,000 Flights when `limit` is omitted. Set `limit` and `offset` to page through larger accounts. Rows in the returned page are sorted by Flight ID.", requiredFunction: "md_list_flights", pagingMax: maxUInteger, attrs: []string{"limit", "offset", "owner_only"}, typedRows: flightSummaryRows(), postProcess: sortRowsByKeys(rowSortKey{field: "flight_id"}), build: func(m rowsModel) (string, error) {
@@ -299,7 +292,7 @@ func rowSpecs() []rowSpec {
 			suffix := nativePaging(args, `"LIMIT"`, `"OFFSET"`, m)
 			return "SELECT * FROM MD_LIST_FLIGHT_VERSIONS" + sqlbuild.NamedArgs(args) + suffix, nil
 		}},
-		{name: "flight_runs", description: "Lists runs for one MotherDuck Flight. MotherDuck returns the 50 newest runs when `limit` is omitted, so set `limit` and `offset` to read more. MotherDuck reads the newest `limit` plus `offset` runs, so that sum must not exceed 4294967295, counting an unset `limit` as 50. Rows in the returned page are sorted newest run first.", requiredFunction: "md_list_flight_runs", pagingMax: maxUInteger, validate: validateFlightRunsWindow, attrs: []string{"flight_id", "limit", "offset"}, requiredAttrs: []string{"flight_id"}, typedRows: []typedRowAttribute{
+		{name: "flight_runs", description: "Lists runs for one MotherDuck Flight, newest first. MotherDuck skips `offset` runs and returns up to `limit` runs, defaulting to 50. New runs can shift the results between page requests.", requiredFunction: "md_list_flight_runs", pagingMax: maxUInteger, attrs: []string{"flight_id", "limit", "offset"}, requiredAttrs: []string{"flight_id"}, typedRows: []typedRowAttribute{
 			{name: "run_id", description: "Flight run ID."},
 			{name: "flight_id", description: "Flight ID."},
 			{name: "flight_name", description: "Flight name."},
@@ -314,17 +307,14 @@ func rowSpecs() []rowSpec {
 			{name: "scheduled_at", description: "Scheduled run timestamp."},
 			{name: "cancelled_at", description: "Run cancellation timestamp."},
 			{name: "exit_code", description: "Process exit code of the run."},
+			{name: "started_by_id", description: "ID of the user or service account that started the run, when available."},
+			{name: "started_by_name", description: "Name of the user or service account that started the run, when available."},
 		}, postProcess: sortRowsByKeys(rowSortKey{field: "run_number", descending: true}), build: func(m rowsModel) (string, error) {
 			if m.FlightID.IsNull() {
 				return "", fmt.Errorf("flight_id is required")
 			}
 			args := map[string]string{"flight_id": sqlbuild.StringLiteral(m.FlightID.ValueString()) + "::UUID"}
-			// MotherDuck returns short pages for a nonzero offset, so read the
-			// newest limit plus offset runs and apply the offset in SQL.
-			suffix, err := windowedPaging(args, `"LIMIT"`, flightRunsDefaultLimit, maxUInteger, "run_number DESC", m)
-			if err != nil {
-				return "", err
-			}
+			suffix := nativePaging(args, `"LIMIT"`, `"OFFSET"`, m)
 			return "SELECT * FROM MD_LIST_FLIGHT_RUNS" + sqlbuild.NamedArgs(args) + suffix, nil
 		}},
 		{name: "flight_logs", description: "Reads line-oriented logs for one MotherDuck Flight run, in ascending line order. Without `limit`, MotherDuck returns only the most recent 100 lines. Set `limit` to read a window of lines from the start of the log, add `offset` to skip lines, and set `order = \"desc\"` to count the window from the end of the log instead. MotherDuck applies the window on the server, so large logs are not transferred in full. An `offset` without `limit` skips lines within the most recent 100. Set `limit` to read more of a long log.", requiredFunction: "md_get_flight_logs", pagingMax: maxUInteger, attrs: []string{"flight_id", "run_number", "limit", "offset", "order"}, requiredAttrs: []string{"flight_id", "run_number"}, typedRows: []typedRowAttribute{
@@ -376,18 +366,6 @@ func rowSpecs() []rowSpec {
 			args := map[string]string{"id": sqlbuild.StringLiteral(m.GuideID.ValueString()) + "::UUID"}
 			suffix := nativePaging(args, `"limit"`, `"offset"`, m)
 			return "SELECT * FROM MD_LIST_GUIDE_VERSIONS" + sqlbuild.NamedArgs(args) + suffix, nil
-		}},
-		// Role-scoped Guide access is not in production. Its planned design adds
-		// role_names to MD_SET_GUIDE_ACCESS and access_role_names to Guide rows.
-		{name: "guide_grantees", description: "Experimental. Lists the roles that can read one MotherDuck Guide with role-scoped access, read from the Guide's `access_role_names`. Returns no rows for user or organization access. Requires a MotherDuck SQL session whose `MD_SET_GUIDE_ACCESS` accepts `role_names`, which production MotherDuck does not offer yet. Rows are sorted by role name.", requiredFunction: "md_set_guide_access", requiredParameter: "role_names", attrs: []string{"guide_id"}, requiredAttrs: []string{"guide_id"}, typedRows: []typedRowAttribute{
-			{name: "grantee_name", description: "Role name."},
-			{name: "grantee_type", description: "Grantee type. Always `role`."},
-			{name: "privilege", description: "Granted Guide privilege. Always `read`."},
-		}, build: func(m rowsModel) (string, error) {
-			if m.GuideID.IsNull() {
-				return "", fmt.Errorf("guide_id is required")
-			}
-			return "SELECT grantee_name, 'role' AS grantee_type, 'read' AS privilege FROM (SELECT unnest(access_role_names) AS grantee_name FROM MD_GET_GUIDE(id := " + sqlbuild.StringLiteral(m.GuideID.ValueString()) + "::UUID) WHERE lower(access) = 'role') ORDER BY lower(grantee_name), grantee_name", nil
 		}},
 		{name: "current_user_tokens", description: "Lists access token metadata for the principal of the current MotherDuck SQL session. Works without organization admin permission. Rows carry no token IDs or token values. Use `motherduck_user_tokens` with an admin token when you need token IDs. Rows are sorted by token name.", requiredFunction: "md_access_tokens", typedRows: []typedRowAttribute{
 			{name: "token_name", description: "Access token name."},
@@ -484,30 +462,31 @@ func rowSpecs() []rowSpec {
 			}},
 		objectGranteesSpec("dive", "Dive", "read", "md_list_dive_grantees"),
 		objectGranteesSpec("flight", "Flight", "run", "md_list_flight_grantees"),
+		objectGranteesSpec("guide", "Guide", "read", "md_list_guide_grantees"),
 	}
 }
 
-// objectGranteesSpec lists who holds a grant on one Dive or Flight.
+// objectGranteesSpec lists who holds a grant on one Dive, Flight, or Guide.
 func objectGranteesSpec(object, label, privilege, function string) rowSpec {
 	idAttr := object + "_id"
 	return rowSpec{
 		name:             object + "_grantees",
-		description:      fmt.Sprintf("Lists the users, roles, and organization that hold a grant on one MotherDuck %s, read from `%s`. The owner always has access and is not listed. The %s must be visible to the current principal. Rows are sorted by grantee type and grantee name.", label, strings.ToUpper(function), label),
+		description:      fmt.Sprintf("Lists the users, roles, and organization that hold a grant on one MotherDuck %s, read from `%s`. Ownership alone does not appear as a grant. The %s must be visible to the current principal. Rows are sorted by grantee type and grantee name.", label, strings.ToUpper(function), label),
 		requiredFunction: function,
 		attrs:            []string{idAttr},
 		requiredAttrs:    []string{idAttr},
 		typedRows: []typedRowAttribute{
-			{name: "grantee_name", description: "User name, role name, or organization name."},
+			{name: "grantee_name", description: "User name, role name, or organization name. Null when the caller cannot see grantee names."},
 			{name: "grantee_type", description: "Grantee type: `user`, `role`, or `organization`."},
 			{name: "privilege", description: fmt.Sprintf("Granted %s privilege. Currently always `%s`.", label, privilege)},
 		},
 		build: func(m rowsModel) (string, error) {
-			id := m.DiveID
-			if object == "flight" {
-				id = m.FlightID
-			}
-			if id.IsNull() || id.IsUnknown() {
+			id, ok := m.attribute(idAttr).(*types.String)
+			if !ok || id.IsNull() || id.IsUnknown() {
 				return "", fmt.Errorf("%s is required", idAttr)
+			}
+			if detail, valid := tfvalidators.ValidateUUIDValue(id.ValueString(), idAttr); !valid {
+				return "", fmt.Errorf("%s", detail)
 			}
 			return "SELECT grantee_name, grantee_type, privilege FROM " + strings.ToUpper(function) + "(" + sqlbuild.StringLiteral(id.ValueString()) + "::UUID) ORDER BY lower(grantee_type), lower(grantee_name), grantee_name, lower(privilege)", nil
 		},
@@ -562,8 +541,8 @@ func fillAgentUsageFinishTime(rows []map[string]any) []map[string]any {
 }
 
 // validateUsageWindow rejects an empty time window at plan time.
-func validateUsageWindow(summary string) func(rowsModel) error {
-	return func(m rowsModel) error {
+func validateUsageWindow(summary string) func(rowsModel) *attributeConfigError {
+	return func(m rowsModel) *attributeConfigError {
 		if m.StartTime.IsNull() || m.StartTime.IsUnknown() || m.EndTime.IsNull() || m.EndTime.IsUnknown() {
 			return nil
 		}
@@ -572,7 +551,7 @@ func validateUsageWindow(summary string) func(rowsModel) error {
 		if startErr != nil || endErr != nil || end.After(start) {
 			return nil
 		}
-		return attributeConfigError{
+		return &attributeConfigError{
 			attribute: "end_time",
 			summary:   summary,
 			detail:    fmt.Sprintf("end_time %s must be later than start_time %s.", m.EndTime.ValueString(), m.StartTime.ValueString()),
@@ -780,71 +759,18 @@ func nativePaging(args map[string]string, limitArg, offsetArg string, model rows
 	return ""
 }
 
-// flightRunsDefaultLimit is the number of runs MD_LIST_FLIGHT_RUNS returns
-// without a limit.
-const flightRunsDefaultLimit = 50
-
-// pagingWindow returns limit plus offset, the number of leading rows a page
-// needs, counting an unset limit as defaultLimit. It reports false when no
-// nonzero offset is set, because the server can then apply limit itself.
-func pagingWindow(model rowsModel, defaultLimit int64) (int64, bool) {
-	if !pagingSet(model.Offset) || model.Offset.ValueInt64() == 0 {
-		return 0, false
+// MotherDuck treats a Dive version page past the last version as a missing
+// Dive. Read enough leading versions and apply the offset in SQL instead.
+// An omitted limit or a window too large for INTEGER reads all versions.
+func diveVersionPaging(args map[string]string, model rowsModel) string {
+	if !pagingSet(model.Offset) || model.Offset.ValueInt64() == 0 ||
+		(pagingSet(model.Limit) && model.Limit.ValueInt64() == 0) {
+		return nativePaging(args, `"limit"`, `"offset"`, model)
 	}
-	limit := defaultLimit
-	if pagingSet(model.Limit) {
-		limit = model.Limit.ValueInt64()
+	if pagingSet(model.Limit) && model.Limit.ValueInt64() <= maxInteger-model.Offset.ValueInt64() {
+		args[`"limit"`] = fmt.Sprintf("%d", model.Limit.ValueInt64()+model.Offset.ValueInt64())
 	}
-	return limit + model.Offset.ValueInt64(), true
-}
-
-// windowedPaging pages a MotherDuck function whose own offset is unreliable.
-// It reads the leading limit plus offset rows natively and applies the offset
-// in SQL over orderBy, which must match the server order. defaultLimit is the
-// number of rows the function returns without a limit, or zero when it then
-// returns every row. A window above maxWindow is not pushed down when the
-// function can return every row, and is an error otherwise. A zero limit is
-// never passed, because these functions read it as no limit or reject it.
-func windowedPaging(args map[string]string, limitArg string, defaultLimit, maxWindow int64, orderBy string, model rowsModel) (string, error) {
-	if pagingSet(model.Limit) && model.Limit.ValueInt64() == 0 {
-		args[limitArg] = "1"
-		return " LIMIT 0", nil
-	}
-	window, offset := pagingWindow(model, defaultLimit)
-	if !offset {
-		if pagingSet(model.Limit) {
-			args[limitArg] = fmt.Sprintf("%d", model.Limit.ValueInt64())
-		}
-		return "", nil
-	}
-	if err := checkPagingWindow(model, defaultLimit, maxWindow); err != nil {
-		return "", err
-	}
-	if window <= maxWindow && (pagingSet(model.Limit) || defaultLimit > 0) {
-		args[limitArg] = fmt.Sprintf("%d", window)
-	}
-	suffix := " ORDER BY " + orderBy
-	if pagingSet(model.Limit) {
-		suffix += fmt.Sprintf(" LIMIT %d", model.Limit.ValueInt64())
-	}
-	return suffix + fmt.Sprintf(" OFFSET %d", model.Offset.ValueInt64()), nil
-}
-
-// checkPagingWindow rejects a window the server cannot read when the function
-// has a default limit, so it cannot fall back to returning every row.
-func checkPagingWindow(model rowsModel, defaultLimit, maxWindow int64) error {
-	window, offset := pagingWindow(model, defaultLimit)
-	if !offset || defaultLimit == 0 || window <= maxWindow {
-		return nil
-	}
-	if pagingSet(model.Limit) {
-		return fmt.Errorf("limit plus offset is %d, which exceeds %d, the largest number of rows MotherDuck can read for one page", window, maxWindow)
-	}
-	return fmt.Errorf("offset plus the default limit of %d is %d, which exceeds %d, the largest number of rows MotherDuck can read for one page", defaultLimit, window, maxWindow)
-}
-
-func validateFlightRunsWindow(model rowsModel) error {
-	return checkPagingWindow(model, flightRunsDefaultLimit, maxUInteger)
+	return appendRowLimitOffset(" ORDER BY version DESC", model)
 }
 
 // appendOrderedRowLimitOffset applies SQL paging to a table function that has

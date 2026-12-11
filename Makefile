@@ -94,13 +94,16 @@ docs: tools-docs
 	TF_PLUGIN_TIMEOUT=120s $(TFPLUGINDOCS) generate --provider-name=motherduck
 	mkdir -p docs/assets
 	cp templates/assets/*.png templates/assets/*.svg docs/assets/
+	python3 scripts/docs-index.py
 
 docs-check:
 	set -eu; tmp_dir=$$(mktemp -d); \
 	trap 'rm -rf "$$tmp_dir"' EXIT; \
 	cp -R docs "$$tmp_dir/docs"; \
+	cp llms.txt "$$tmp_dir/llms.txt"; \
 	$(MAKE) docs; \
-	diff -ru "$$tmp_dir/docs" docs
+	diff -ru "$$tmp_dir/docs" docs; \
+	diff -u "$$tmp_dir/llms.txt" llms.txt
 	$(TFPLUGINDOCS) validate --provider-name motherduck
 
 fmt:

@@ -9,12 +9,14 @@ terraform {
   }
 }
 
-# Credentials come from the environment. MOTHERDUCK_TOKEN authorizes SQL
-# resources and MOTHERDUCK_ADMIN_TOKEN authorizes organization REST resources
-# such as service accounts and access tokens. Keep tokens out of configuration.
+# The account behind MOTHERDUCK_TOKEN will own this database.
 provider "motherduck" {}
 
 resource "motherduck_database" "analytics" {
-  name                    = "analytics"
+  name                    = "tf_quickstart_analytics"
   snapshot_retention_days = 7
+}
+
+output "database_name" {
+  value = motherduck_database.analytics.name
 }

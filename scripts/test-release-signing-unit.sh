@@ -64,7 +64,7 @@ GPG_PRIVATE_KEY="${private_key}" \
 test -s "${signature_file}"
 
 # The Registry rejects an ASCII-armored signature.
-if head -c 30 "${signature_file}" | grep -q -- "-----BEGIN"; then
+if head -c 30 "${signature_file}" | LC_ALL=C grep -a -- "-----BEGIN" >/dev/null; then
   echo "Expected a binary detached signature, got an ASCII-armored one" >&2
   exit 1
 fi

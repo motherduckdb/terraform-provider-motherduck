@@ -135,11 +135,11 @@ if [[ "$(sha256_file "${published_archive}")" != "${existing_checksum}" ]]; then
   exit 1
 fi
 
-if find "${test_dir}" -maxdepth 1 -type d -name '.cli-download.*' | grep -q .; then
+if [[ -n "$(find "${test_dir}" -maxdepth 1 -type d -name '.cli-download.*' -print -quit)" ]]; then
   echo "CLI download test left a temporary directory behind" >&2
   exit 1
 fi
-if find "${test_dir}" -maxdepth 1 -type f -name '.published.zip.verified.*' | grep -q .; then
+if [[ -n "$(find "${test_dir}" -maxdepth 1 -type f -name '.published.zip.verified.*' -print -quit)" ]]; then
   echo "CLI download test left a staged archive behind" >&2
   exit 1
 fi
@@ -251,7 +251,7 @@ for key_file in scripts/keys/hashicorp-security.asc:"${HASHICORP_RELEASE_KEY_FIN
   fi
 done
 
-if find "${test_dir}" -maxdepth 1 -type d -name '.cli-download.*' | grep -q .; then
+if [[ -n "$(find "${test_dir}" -maxdepth 1 -type d -name '.cli-download.*' -print -quit)" ]]; then
   echo "Signed CLI download test left a temporary directory behind" >&2
   exit 1
 fi

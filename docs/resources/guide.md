@@ -15,14 +15,14 @@ description: |-
 
 See [resource scope and ownership migration](../guides/resource-scope.md).
 
-Experimental: manage versioned Guide content and its audience as one unit.
+This experimental resource manages versioned Guide content.
 Prefer [Blueprints](../guides/blueprints-deployment.md) when Markdown and related
 application assets are deployed together.
 
 ## Usage and lifecycle
 
 Keep Guide content in version control and choose one deployment owner for
-content, references, and audience. Referenced share URLs are sensitive and can
+content and references. Referenced share URLs are sensitive and can
 appear in Terraform state even when normal output is masked.
 
 MotherDuck stores a catalog reference by database or share and reads it back as
@@ -32,13 +32,24 @@ UUID that differs only in case, keeps its configured spelling in state. After
 import, such references plan a single update that records the configured
 spelling without appending a Guide version.
 
-Import by Guide UUID. User/private and organization audiences are the documented
-public access modes. `access = "role"` with `role_names` is experimental and not yet available in
-production MotherDuck. It requires a session whose
-`MD_SET_GUIDE_ACCESS` accepts `role_names`. The provider checks for that
-parameter before it creates the Guide and reports an error during apply
-otherwise.
-Refresh reads the role audience from the Guide's `access_role_names` column.
+## Sharing
+
+Use [motherduck_guide_grant](guide_grant.md) for each user or role that
+should read this Guide. Builders can share their own Guides and organization
+admins can share any Guide in their organization. Readers' agents can use
+the Guide as context.
+
+`access = "user"` removes organization-wide access and keeps individual
+grants. Set `access = "organization"` to share with everyone. Removing
+`access` from configuration leaves the current setting in place. Omit it
+if another resource or tool manages the organization grant. Review all
+direct grants with [motherduck_guide_grantees](../data-sources/guide_grantees.md).
+
+The experimental combination of `access = "role"` and `role_names` requires
+a session whose `MD_SET_GUIDE_ACCESS` accepts `role_names`. For standard
+Guide sharing, use a separate grant per role and omit `role_names`.
+
+## Deletion
 
 Destroy deletes the Guide. To retain the remote object while moving to
 Blueprints, remove Terraform ownership without destruction and keep its UUID.
@@ -96,12 +107,12 @@ resource "motherduck_guide" "revenue" {
 
 ### Optional
 
-- `access` (String) Guide access: `user`, `organization`, or the experimental `role`. Adding organization access requires administrator permission, and the Guide owner can remove it. `role` requires a MotherDuck SQL session whose `MD_SET_GUIDE_ACCESS` accepts `role_names`, which production MotherDuck does not offer yet. Removing a configured value keeps the last applied access.
+- `access` (String) Use `organization` to grant organization-wide read access or `user` to remove it. Direct user and role grants are independent. Omit this argument when managing the organization grant with `motherduck_guide_grant`. The experimental `role` mode requires `MD_SET_GUIDE_ACCESS` with `role_names`.
 - `change_comment` (String) Audit comment attached to the managed Guide version. Changing it appends a version.
 - `description` (String) Optional Guide description. Set to an empty string or remove the attribute to clear it.
 - `external_id` (String) External identifier attached to the managed Guide version. Changing it appends a version.
 - `references` (Attributes List) Catalog, Dive, Flight, or Guide references attached to the managed Guide version. A supplied list replaces the previous version's references. (see [below for nested schema](#nestedatt--references))
-- `role_names` (Set of String) Experimental. Roles that can read the Guide when `access = "role"`. The configured set replaces the previous role audience. Refresh reads it from the Guide's `access_role_names` column.
+- `role_names` (Set of String) Experimental role audience for sessions that support `access = "role"`. For individual role grants use `motherduck_guide_grant`.
 - `topic` (String) Optional slash-separated grouping topic. Set to an empty string or remove the attribute to clear the topic.
 
 ### Read-Only
@@ -133,6 +144,8 @@ Optional:
 - `view` (String) Optional view narrowing for a catalog reference.
 
 ## Import
+
+Import by Guide UUID. Individual grants have separate import IDs.
 
 ```shell
 terraform import motherduck_guide.revenue 123e4567-e89b-42d3-a456-426614174000

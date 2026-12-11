@@ -1,7 +1,9 @@
 package rest
 
 import (
+	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -229,5 +231,119 @@ func TestClientListUsersRecentReusesAListingUntilAWrite(t *testing.T) {
 	}
 	if got := listings.Load(); got != 4 {
 		t.Fatalf("listings fetched = %d, want 4", got)
+	}
+}
+
+func TestClientListUsersRecentHonorsCanceledWaiter(t *testing.T) {
+	var requests atomic.Int32
+	started := make(chan struct{})
+	release := make(chan struct{})
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		requests.Add(1)
+		close(started)
+		select {
+		case <-release:
+		case <-r.Context().Done():
+		}
+		_, _ = fmt.Fprint(w, `{"users":[{"id":"1","username":"svc","is_service_account":true}]}`)
+	}))
+	defer server.Close()
+	client, err := New(server.URL, "admin")
+	if err != nil {
+		t.Fatal(err)
+	}
+	filter := ListUsersFilter{}
+	firstDone := make(chan error, 1)
+	go func() {
+		_, _, err := client.ListUsersRecent(context.Background(), filter, time.Minute)
+		firstDone <- err
+	}()
+	<-started
+
+	waiterCtx, cancel := context.WithTimeout(context.Background(), 25*time.Millisecond)
+	defer cancel()
+	waiterDone := make(chan error, 1)
+	go func() {
+		_, _, err := client.ListUsersRecent(waiterCtx, filter, time.Minute)
+		waiterDone <- err
+	}()
+	var waiterErr error
+	select {
+	case waiterErr = <-waiterDone:
+	case <-time.After(2 * time.Second):
+		close(release)
+		t.Fatalf("canceled waiter remained blocked behind the network request, first request returned %v", <-firstDone)
+	}
+	close(release)
+	if err := <-firstDone; err != nil {
+		t.Fatalf("initial listing error = %v", err)
+	}
+	if !errors.Is(waiterErr, context.DeadlineExceeded) {
+		t.Fatalf("waiter error = %v, want context deadline exceeded", waiterErr)
+	}
+	if got := requests.Load(); got != 1 {
+		t.Fatalf("listing requests = %d, want one shared request", got)
+	}
+}
+
+func TestClientListUsersRecentDiscardsListingInvalidatedByWrite(t *testing.T) {
+	var requests atomic.Int32
+	firstStarted := make(chan struct{})
+	releaseFirst := make(chan struct{})
+	deleteSeen := make(chan struct{})
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.Method {
+		case http.MethodGet:
+			if requests.Add(1) == 1 {
+				close(firstStarted)
+				<-releaseFirst
+				_, _ = fmt.Fprint(w, `{"users":[{"id":"old","username":"svc","is_service_account":true}]}`)
+				return
+			}
+			_, _ = fmt.Fprint(w, `{"users":[{"id":"new","username":"svc","is_service_account":true}]}`)
+		case http.MethodDelete:
+			close(deleteSeen)
+			w.WriteHeader(http.StatusNoContent)
+		default:
+			http.Error(w, "unexpected method", http.StatusBadRequest)
+		}
+	}))
+	defer server.Close()
+	client, err := New(server.URL, "admin")
+	if err != nil {
+		t.Fatal(err)
+	}
+	firstDone := make(chan []User, 1)
+	firstErr := make(chan error, 1)
+	go func() {
+		users, _, err := client.ListUsersRecent(context.Background(), ListUsersFilter{}, time.Minute)
+		firstDone <- users
+		firstErr <- err
+	}()
+	<-firstStarted
+	deleteDone := make(chan error, 1)
+	go func() { deleteDone <- client.DeleteUser(context.Background(), "svc") }()
+	<-deleteSeen
+	var deleteErr error
+	select {
+	case deleteErr = <-deleteDone:
+	case <-time.After(2 * time.Second):
+		close(releaseFirst)
+		<-firstDone
+		t.Fatal("delete remained blocked behind the in-flight listing")
+	}
+	close(releaseFirst)
+	if deleteErr != nil {
+		t.Fatalf("delete error = %v", deleteErr)
+	}
+	if err := <-firstErr; err != nil {
+		t.Fatalf("listing error = %v", err)
+	}
+	users := <-firstDone
+	if len(users) != 1 || users[0].ID != "new" {
+		t.Fatalf("listing = %#v, want the post-write listing", users)
+	}
+	if got := requests.Load(); got != 2 {
+		t.Fatalf("listing requests = %d, want two requests after invalidation", got)
 	}
 }

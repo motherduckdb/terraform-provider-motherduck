@@ -17,6 +17,11 @@ variable "content" {
   type = string
 }
 
+variable "enable_grant" {
+  type    = bool
+  default = false
+}
+
 locals {
   suffix = replace(var.run_id, "-", "_")
   topic  = "terraform-smoke/${local.suffix}"
@@ -108,4 +113,33 @@ output "roles_listing_ok" {
   value = can(jsondecode(data.motherduck_roles.all.rows_json))
   # Derived from sensitive rows_json.
   sensitive = true
+}
+
+# Only grant access to a new role with no members.
+resource "motherduck_role" "readers" {
+  count = var.enable_grant ? 1 : 0
+  name  = "tf_guide_readers_${lower(local.suffix)}"
+}
+
+resource "motherduck_guide_grant" "readers" {
+  count        = var.enable_grant ? 1 : 0
+  guide_id     = motherduck_guide.managed.id
+  grantee_type = "role"
+  grantee_name = motherduck_role.readers[0].name
+}
+
+data "motherduck_guide_grantees" "managed" {
+  count      = var.enable_grant ? 1 : 0
+  guide_id   = motherduck_guide.managed.id
+  depends_on = [motherduck_guide_grant.readers]
+
+  lifecycle {
+    postcondition {
+      condition = length(self.rows) == 1 && alltrue([
+        for grant in self.rows :
+        grant.grantee_type == "role" && grant.grantee_name == motherduck_role.readers[0].name && grant.privilege == "read"
+      ])
+      error_message = "Expected only the test role to have a direct Guide read grant."
+    }
+  }
 }

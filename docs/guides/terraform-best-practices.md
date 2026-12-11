@@ -40,9 +40,16 @@ module "tenant_data" {
 }
 ```
 
-Use provider-level `database` only for an existing database that should be attached when the provider starts. Terraform configures providers before it creates resources, so `database = motherduck_database.example.name` cannot attach a database created in the same apply. For databases created by Terraform, set the `database` attribute on each SQL resource instead.
+### Choose the initial database
 
-Use `attach_mode = "single"` only when the provider should attach the configured existing `database` without attaching other workspace databases during SQL initialization. DuckDB and MotherDuck system catalogs such as `memory` and `md_information_schema` can still appear in attached-database metadata. Leave `attach_mode` unset for MotherDuck's default workspace attachment behavior, or use `attach_mode = "workspace"` when making that behavior explicit helps reviewers. Workspace attachment is convenient for broad account administration, but it can expose a large attached-database catalog on real accounts. Avoid publishing full attached-catalog outputs from reusable modules. Single attach mode is useful for BI, IDE, and app-style modules that should not see every workspace database, but it is a poor fit for bootstrap modules that create databases in the same Terraform run.
+Leave `database` unset for a root that creates databases. Build dependencies
+by referencing `motherduck_database.warehouse.name` on downstream resources.
+Terraform configures the provider before those databases exist.
+
+For an existing database, set `database` and `attach_mode = "single"` to
+avoid attaching the full workspace at startup. System catalogs such as
+`memory` and `md_information_schema` can still appear. This setting changes
+initial attachment only. Use separate accounts and grants for access control.
 
 ## Credentials
 
@@ -51,9 +58,12 @@ Use environment variables in automation instead of committing tokens into `.tf` 
 - Set `MOTHERDUCK_TOKEN` for SQL resources and data sources.
 - Set `MOTHERDUCK_ADMIN_TOKEN` for REST administration resources and data sources.
 
-Use `admin_token` only for organization administration: service accounts, access tokens, Duckling configuration, and active account inspection. Use the SQL token for databases, schemas, tables, views, shares, share grants, secure views, roles, role grants, secrets, snapshots, Dives, Flights, and Guides.
+Service accounts, managed tokens, and compute settings use REST.
+Roles, grants, databases, and shares use SQL. Creating a service account
+leaves the SQL connection unchanged. See [authentication](authentication.md)
+for the identity required by each root.
 
-Leave `api_base_url` unset unless you are testing against a local server or routing through a controlled proxy. When you set it, use an absolute `http` or `https` URL with a host. Do not put query strings, fragments, credentials, or tokens in `api_base_url`.
+Leave `api_base_url` unset unless you are testing against a local server or routing through a controlled proxy. When you set it, use an absolute HTTPS URL with a host. HTTP is allowed only for a loopback host. Do not put query strings, fragments, credentials, or tokens in `api_base_url`.
 
 The provider validates `api_base_url` and `attach_mode` during `terraform validate` so common configuration mistakes fail before credentials are needed.
 
@@ -65,33 +75,22 @@ Give each BI tool, application, and AI agent its own service account and a `read
 
 ## State boundaries
 
-Keep durable desired state in Terraform and keep operational actions out unless their state behavior is explicit.
+Keep organization administration separate from warehouse state. Give the
+warehouse root the writer's token and keep the admin credential in the
+bootstrap workflow. If a root needs both, restrict access to its plans
+and state as tightly as the bootstrap state.
 
-See [resource scope](resource-scope.md) for experimental application resources and
-the recommended Blueprints ownership boundary.
-
-Good Terraform fits:
-
-- databases, schemas, tables, views, shares, share grants, secure views, roles, role grants, secrets, snapshots, service accounts, access tokens, and Duckling configuration.
-- read-only inspection with data sources.
-- Flight definitions, only when Terraform is their sole owner. Prefer the MotherDuck CLI or Blueprints for application code.
-
-Poor Terraform fits:
-
-- one-off query execution.
-- short-lived credentials that should not be persisted as durable resources.
-- manual tenant data loads, backfills, and incident operations.
+Use data sources for lookups and ephemeral resources for temporary credentials.
+Run data loads, migrations, and backfills from a pipeline. Use the MotherDuck
+CLI or Blueprints for application code. If Terraform owns a Flight definition,
+make it the only tool that updates that definition.
+See [resource scope](resource-scope.md).
 
 ## Module design
 
-Prefer small modules with a clear ownership boundary:
-
-- `tenant-database`: creates one tenant database, schema, and optional bootstrap tables.
-- `tenant-share`: creates one share and one or more share grants.
-- `service-account`: creates a service account and a token with a specific purpose.
-- `duckling-config`: manages read-write and read-scaling sizing for one user.
-
-Avoid modules that create both platform-level service accounts and all tenant databases unless the same team owns both lifecycles. Separate modules make state access, blast radius, and import behavior clearer.
+Group objects by who can change and destroy them. A database and its
+schemas often belong together. A reader account can outlive a specific share,
+so keep its credentials separate when the two have different lifetimes.
 
 For multi-tenant deployments, start from the blueprint modules: [writer bootstrap](blueprint-writer-bootstrap.md) creates the writer service account and token, and [read hypertenancy](blueprint-read-hypertenancy.md) creates per-tenant databases, shares, and readers owned by that writer.
 
@@ -99,28 +98,52 @@ Only the owner of a database can write to it, and only the share owner can run `
 
 ## Naming
 
-Use deterministic names so imports and drift investigations are simple.
+Use a stable internal tenant ID. Replacing every punctuation character with
+an underscore can map two tenants to the same database. Reject ambiguous
+values before generating names.
 
 ```hcl
+variable "tenant_id" {
+  type     = string
+  nullable = false
+
+  validation {
+    condition     = can(regex("^[a-z][a-z0-9_]{0,39}$", var.tenant_id))
+    error_message = "Use 1 to 40 lowercase letters, digits or underscores, starting with a letter."
+  }
+}
+
 locals {
-  tenant_slug   = replace(lower(var.tenant_id), "/[^a-z0-9_]/", "_")
-  database_name = "tenant_${local.tenant_slug}"
-  share_name    = "share_${local.tenant_slug}"
-  reader_name   = "svc_reader_${local.tenant_slug}"
+  database_name = "tenant_${var.tenant_id}"
+  share_name    = "share_${var.tenant_id}"
+  reader_name   = "svc_reader_${var.tenant_id}"
 }
 ```
 
-Keep generated names short enough for surrounding tools and logs. When a tenant identifier contains PII, use an internal tenant ID rather than an email or company name.
-
-SQL resource names must be non-empty, must not have leading or trailing whitespace, and must not contain dots, because import IDs use dots to separate database, schema, and object parts. Names may contain spaces, and table column names may contain spaces or embedded double quotes. The provider quotes them in SQL. Prefer lowercase snake_case names anyway. They are easier to read in plans, pass through shell commands, and import later.
+Avoid personal data in names, resource addresses, and logs. Database, schema,
+and relation names cannot contain dots because import IDs use dots to separate
+components. Avoid leading and trailing whitespace.
 
 ## Catalog data sources
 
-Account-wide catalog data sources can return many rows in organizations with many databases or incoming shares. Scope them when possible before passing `rows_json` through reusable modules, outputs, or remote state. `motherduck_databases`, `motherduck_owned_shares`, `motherduck_shared_with_me`, and `motherduck_secrets` support a `name` filter for that reason. Use `motherduck_owned_share` when you need one owned share by name with typed attributes, and `motherduck_share` to describe a received share by URL, including its source database. Use broad catalog reads for audits and diagnostics, not as routine module inputs.
+Use the smallest lookup that answers the question.
 
-Treat `rows_json` as infrastructure metadata. It can include object names, owner metadata, share URLs, and tenant or environment naming conventions even when it does not include secret bodies. The provider marks row-style `rows_json` attributes sensitive so raw catalog rows are masked in plans and outputs by default. Use `nonsensitive(...)` only after reducing the value to a safe aggregate such as a count or boolean.
+| Question | Data source |
+| --- | --- |
+| Must a database already exist? | [motherduck_database](../data-sources/database.md) |
+| Could a name be absent? | [motherduck_databases](../data-sources/databases.md) with a `name` filter |
+| Which share do I own? | [motherduck_owned_share](../data-sources/owned_share.md) by name |
+| What did I receive? | [motherduck_share](../data-sources/share.md) by URL |
+| Who has a direct grant? | [Share grants](../data-sources/share_grants.md) or [Guide grantees](../data-sources/guide_grantees.md) |
 
-Row-style catalog data sources expose MotherDuck catalog values as returned by SQL. For example, `motherduck_owned_shares.rows_json` returns share options such as `ORGANIZATION`, `DISCOVERABLE`, and `MANUAL`, while the `motherduck_share` resource normalizes option attributes to lowercase Terraform values.
+Use typed `rows` for the fields you need. The sensitive `rows_json` string
+can include share URLs, account metadata, and tenant names. Some catalog
+values use uppercase strings such as `RESTRICTED`. Resource arguments use
+lowercase strings such as `restricted`.
+
+Set a positive `limit` to page through large results. A zero limit returns
+no rows. [Flight runs](../data-sources/flight_runs.md) default to 50 rows.
+[Flight logs](../data-sources/flight_logs.md) default to the last 100 lines.
 
 ## Sensitive outputs
 
@@ -141,43 +164,28 @@ Dive and Flight SQL function availability can vary by account, plan, region, and
 
 ## Lifecycle behavior
 
-Treat identity and create-only arguments as replacements. For example, changing a service account username, access token name, token type, TTL, database name, DuckLake path, Iceberg catalog endpoint or warehouse, table column type, primary key, or share definition should create a replacement resource instead of mutating the existing object. A username change that alters only letter case updates in place because MotherDuck compares usernames case-insensitively. New service account usernames must start with a letter and contain only letters, ASCII digits, and underscores. Existing accounts whose usernames contain hyphens, at signs, or periods can be imported and managed. A service account `description` is create-only, and changing it fails the plan rather than replacing the account. A new access token is `read_write` when `token_type` is omitted, and an omitted `token_type` keeps the type of an existing or imported token.
+Review more than the resource count. An update can remove data or change
+who has access without replacing the resource.
 
-Mutable configuration should update in place. `motherduck_duckling_config` updates instance sizes, read-scaling flock size, and cooldown settings for the same username. Public REST limits are validated locally: username fields must be non-blank and 1-255 characters. Instance sizes accept `pulse`, `standard`, `jumbo`, `mega`, or `giga`. Read-scaling flock size must be 0-64. Cooldown values must be 60-86400 seconds. Dive/Flight SQL data-source IDs, Dive/Flight import IDs, and Dive embed-session IDs must be UUIDs with no leading or trailing whitespace. `motherduck_database.snapshot_retention_days`, `motherduck_view.query`, `motherduck_secret` parameters, and snapshot names also update in place.
+| Object | Check before applying |
+| --- | --- |
+| [Service account](../resources/service_account.md) | A new username can replace the owner. A description change fails the plan. A case-only username change keeps the account |
+| [Access token](../resources/access_token.md) | A change to name, type, or lifetime replaces the token. [Rotate with overlap](authentication.md#rotate-and-retire-credentials) before revoking the old credential |
+| [Duckling configuration](../resources/duckling_config.md) | Size and pool changes update in place. Omit cooldowns for Pulse. Removing this resource leaves the live settings in place |
+| [Database](../resources/database.md) | Retention updates in place. A new storage path can replace the database. Destroy also drops unmanaged objects inside a native database |
+| [Schema](../resources/schema.md) | Destroy refuses a nonempty schema by default. `cascade_on_delete` also removes unmanaged objects |
+| [Table](../resources/table.md) | Dropping a column loses its values. Changing a type or primary key replaces the table. Check downstream views, including those outside Terraform |
+| [View](../resources/view.md) | A changed query updates in place. Supply a single query body without a trailing semicolon |
+| [Share](../resources/share.md) | Replacing a share changes its URL and drops its secure views. [Recreate policies](row-and-column-security.md#keep-policies-and-the-share-together) and check reader attachments |
+| [Share grant](../resources/share_grant.md) | A revoked direct grant is restored. Check inherited and out-of-state access separately |
+| [Snapshot](../resources/snapshot.md) | Destroy removes its name. Retained bytes can outlive the name |
+| [Secret](../resources/secret.md) | Terraform can detect configured scope drift. MotherDuck does not return credential values for comparison |
+| [Dive](../resources/dive.md) | Content and mounts update in place. Clearing an existing description requires replacement |
+| [Flight](../resources/flight.md) | Send the full desired configuration and secret list. Removing the schedule disables it. Removing `access_token_name` requires replacement |
 
-Enum-like values must use lowercase canonical values. Use `database_type = "ducklake"`, `type = "s3"`, `access = "restricted"`, `token_type = "read_scaling"`, and Duckling instance sizes such as `standard`. Terraform validates this before apply so case-only differences do not turn into noisy post-apply plans.
-
-Row-style data source pagination values must be nonnegative. Use `limit = 0` only when the underlying MotherDuck table function should return zero rows. Otherwise set a positive limit or omit it. Flight log `run_number` values start at 1. Terraform validates these bounds before opening a MotherDuck SQL connection.
-
-`motherduck_dive` metadata, content, `version_description`, and configured `required_resources` update in place when the public SQL table functions are available. MotherDuck ignores an empty description in a metadata update, so setting an existing `description` to `""` or removing it is rejected. Replace the Dive if it must have no description. Refresh and import read `api_version` and `required_resources` of the current Dive version from `MD_GET_DIVE`, so mount drift plans an update.
-
-`motherduck_flight` refreshes both the Flight summary and current FlightVersion. `config` and `flight_secret_names` replace the full stored map/list on update, so send the complete desired value instead of only the changed entry. Flight config keys become runtime environment variables, so they must be non-empty, must not use reserved MotherDuck runner parameter names, and must not contain `=` or NULL bytes. Omitting `access_token_name` uses MotherDuck's default Flight token behavior and remains unset in Terraform state. Removing `schedule_cron`, `requirements_txt`, `config`, or `flight_secret_names` from configuration clears the live value. Removing `access_token_name` cannot be applied in place. Replace the Flight resource to return to default token behavior.
-
-MotherDuck Pulse Duckling instances do not support cooldown seconds. Omit `read_write_cooldown_seconds` and `read_scaling_cooldown_seconds` when either corresponding instance size is `pulse`.
-
-Snapshot resources manage snapshot names, not immediate physical deletion of retained snapshot bytes. Destroying a `motherduck_snapshot` removes the name. MotherDuck retention controls when the unnamed snapshot data ages out. If a snapshot is unnamed outside Terraform, the next apply restores the configured named resource. MotherDuck may attach the name back to the same underlying `snapshot_id` while the unnamed snapshot remains retained.
-
-Creating shares and snapshots depends on catalog metadata being visible immediately after SQL execution. The provider retries transient MotherDuck catalog errors such as timeouts or temporary unavailability and keeps Terraform state values known if a post-create read still fails. If an apply fails because MotherDuck cannot return share or snapshot metadata, rerun `terraform apply` after the transient error clears so Terraform can refresh the created object before making further changes.
-
-When managed SQL objects are deleted outside Terraform, the provider removes missing databases, schemas, tables, views, shares, secrets, and share grants from state during refresh so the next plan can recreate them. This is a repair mechanism for missing objects, not a substitute for reviewing every drift plan. If a database was dropped out of band, Terraform can recreate the object graph but cannot recover the deleted data. Secret metadata such as `scope` can be repaired when it is configured through `params`, but secret body values cannot be compared because MotherDuck does not return those values after creation.
-
-Destroying `motherduck_database` drops the database and contained objects, including unmanaged tables or views. Use separate databases for data Terraform should never delete, and use `motherduck_schema.cascade_on_delete` only when schema-level cleanup should include unmanaged objects.
-
-`motherduck_schema` destroys restrictively by default so Terraform does not silently remove unmanaged tables or views. Set `cascade_on_delete = true` only for schemas where Terraform is intentionally responsible for cleaning up everything left inside the schema at destroy time.
-
-Adding or dropping a `motherduck_table` column updates the table in place. Changing a column type, the primary key, or the order of existing columns replaces the table. MotherDuck allows dropping a table or a column even if an unmanaged view depends on it, so an unmanaged view can become invalid when a change removes referenced columns. Manage dependent views in Terraform, or keep table changes compatible with unmanaged views that must continue working.
-
-`motherduck_view` stores the server-rendered view definition in Terraform private state after create and update. User configuration stays authoritative in visible state, while out-of-band changes to the live `information_schema.views` definition appear as drift and are repaired by the next apply. View queries must be a single SELECT body and must not contain semicolons.
-
-Share grants are reconciled from the share's public grantee metadata. If someone revokes a managed grant outside Terraform, the next plan should recreate it. Avoid managing the same share grants in both Terraform and ad hoc SQL unless you intentionally want Terraform to repair that drift. Share grants need a real grantable MotherDuck user or service-account principal. `motherduck_current_user` can return `duckdb`, and a PAT email or session name may not be accepted by `GRANT READ ON SHARE`. Share-grant usernames must be non-blank and free of leading or trailing whitespace, while still allowing email-like principals.
-
-Share option values are validated locally. Use `access = "organization"`, `restricted`, or `unrestricted`, `visibility = "discoverable"` or `hidden`, and `update_mode = "manual"` or `automatic`. Omit options when you want MotherDuck defaults.
-
-Treat share option drift as a replacement event. MotherDuck can recreate a share with different access, visibility, or update mode outside Terraform, but Terraform models those options as immutable desired state. The next plan should replace the share to restore configuration, which creates a new share URL, drops the secure views on the share, and may require consumers to reattach. See [secure shared rows and columns](row-and-column-security.md#keep-policies-and-the-share-together).
-
-Share URLs are marked sensitive by the provider because unrestricted share URLs are access-bearing metadata. Terraform still stores sensitive values in state. When you need to hand a share URL to a consumer, expose it through a sensitive output or a secret manager instead of printing plans or CI logs.
-
-Secret options are also validated before SQL execution. Use bare SQL option words for `type`, `secret_provider`, and `params` keys. Prefer `params` for ordinary key/value secret clauses because values are quoted safely and known metadata such as `scope` can be drift-checked. Reserve `secret_sql` for advanced raw clauses that are not yet modeled as first-class attributes, and never include semicolons.
+After a failed apply, check the remote object and refresh the plan before
+retrying. A write can succeed even when the subsequent read fails. Recreating
+a missing database restores its definition without recovering its rows.
 
 ## Imports
 
@@ -200,18 +208,15 @@ Access tokens import with `<username>/<token_id>`:
 terraform import motherduck_access_token.reader svc_reader_tenant/c04c2f00-10ad-4ed7-acb7-f2b993b536b3
 ```
 
-After import, run `terraform plan` and align configuration to the imported state before applying changes. Imported views read the canonical SELECT body from `information_schema.views.view_definition`. Put that SELECT body in `query`, not the surrounding `CREATE VIEW ... AS` DDL. Imported databases can recover readable fields such as `database_type` and `snapshot_retention_days`, but DuckLake `encrypted` and `data_path` are create-only and are not exposed by the public catalog. Omit those fields after import unless you intentionally want Terraform to replace the database. Iceberg database options are not exposed either. Add the full `iceberg` block before the first apply after import. That apply adopts it without replacing the database. Imported secrets can recover public metadata such as `type`, `secret_provider`, `storage`, and `scope`, but secret parameters are write-only and must be supplied intentionally if you want Terraform to rotate or replace the secret body. Imported access tokens can recover metadata such as name, type, timestamps, and read-only status, but the token secret is only returned at creation time.
+Run `terraform plan` after import. Quote the full ID if it contains spaces.
+A missing component such as the schema in `db..table` is invalid.
 
-Import IDs may contain spaces when the underlying MotherDuck object names contain spaces. Quote the entire import ID as one shell argument, for example `terraform import motherduck_table.events "tenant db.app schema.fact table"`. Import ID segments must be non-empty. Malformed IDs such as `db..table`, `share/`, or `/token_id` are rejected before any live read. Username and token ID segments follow the same rules as the matching configuration attributes.
-
-For database kind, use `database_type = "ducklake"` only when you are intentionally creating a DuckLake-backed database. Omit `database_type` or set `database_type = "default"` for ordinary databases. Use `transient = true` for transient databases. `database_type = "transient"` is rejected during validation. `data_path` and `encrypted` are DuckLake-only settings. Use `encrypted = true` for encrypted DuckLake storage. The provider emits the parser-supported bare `ENCRYPTED` option. Use `database_type = "iceberg"` with an `iceberg` block to register an existing Iceberg REST catalog. Keep its credentials in a secret and pass only the secret name.
-
-`snapshot_retention_days` must be nonnegative. The provider validates negative values locally and lets MotherDuck enforce any account-specific upper bound.
-
-For table columns, DuckDB type aliases are accepted. The provider compares configured and refreshed column types semantically by round-tripping both type strings through DuckDB, so aliases such as `INT` and canonical names such as `INTEGER` do not create replacement plans by themselves. Semantic column changes still replace `motherduck_table`.
-
-The `columns` map does not preserve declaration order. Use explicit column lists
-in `INSERT` statements so values reach the intended columns.
+- Match the canonical query body of an imported view. DuckDB can omit the
+  view's own database qualifier.
+- Check [DuckLake and Iceberg import limitations](../resources/database.md)
+  before setting options that MotherDuck cannot report.
+- Secret values and original access tokens cannot be recovered by importing
+  metadata. Arrange a controlled rotation if you need new credentials.
 
 ## Validation workflow
 
@@ -222,8 +227,10 @@ terraform fmt -check -recursive
 terraform init
 terraform validate
 terraform plan -out=tfplan
-terraform apply tfplan
 ```
+
+Review the saved plan before running `terraform apply tfplan`. For CI,
+see [plan review and verification](automation.md).
 
 For reusable modules, also validate a small fixture that exercises default inputs and at least one realistic tenant or database configuration. Keep module outputs narrow and mark generated tokens, share URLs, and row-style catalog JSON outputs as sensitive.
 

@@ -27,6 +27,12 @@ if [[ "${guide_function_count}" == "0" ]]; then
   exit 0
 fi
 
+case "${MD_TF_ACC_ENABLE_GUIDE_GRANTS:-0}" in
+  1) grant_enabled=true ;;
+  0) grant_enabled=false ;;
+  *) echo "MD_TF_ACC_ENABLE_GUIDE_GRANTS must be 0 or 1" >&2; exit 1 ;;
+esac
+
 prepare_provider_mirror
 
 work_dir="${ROOT_DIR}/test-results/live-guide-${RUN_ID}"
@@ -55,6 +61,7 @@ write_vars() {
   cat > "${work_dir}/terraform.tfvars" <<HCL
 run_id = "${RUN_ID}"
 content = "${content}"
+enable_grant = ${grant_enabled}
 HCL
 }
 

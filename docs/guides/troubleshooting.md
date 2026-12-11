@@ -7,9 +7,16 @@ description: |-
 
 # Troubleshooting
 
-Find the diagnostic summary or message text in the tables below. Each row gives
-the cause and the change that resolves it. The text in the first column is
-quoted from the provider so that it can be searched.
+Start with the command that failed. Keep tokens, share URLs, state, and
+saved plans out of logs and issue reports.
+
+| Symptom | First check |
+| --- | --- |
+| `terraform init` cannot install the provider | Check the [platform and version](../index.md#compatibility-and-support) or [mirror configuration](github-installation.md) |
+| The connection fails or uses the wrong account | Check [credentials and connectivity](#credentials-and-connectivity) |
+| A dependency is missing during apply | Check [resource ordering](#ordering-between-resources) |
+| Terraform proposes recreating an existing object | Check the account, backend, and [import ID](state-and-lifecycle.md#imports) |
+| A table will be replaced | Stop and review [destructive changes](state-and-lifecycle.md#destruction-and-drift) |
 
 ## Credentials and connectivity
 
@@ -64,7 +71,9 @@ to match another resource does not create a dependency.
 | `MotherDuck SQL function unavailable` or `MotherDuck SQL command unavailable` | The account, plan, or region does not offer the feature that the resource or data source needs. | Confirm the feature is enabled for the organization. See [resource scope](resource-scope.md) for preview and experimental surfaces. |
 | `Unable to set MotherDuck Duckling config` with a note about plan limits | The requested instance size or flock size exceeds the limits of the organization plan. | Choose a smaller size, or ask MotherDuck to raise the limits. The message lists the default limits for each plan. |
 | A role grant fails mentioning `role assignment source of truth` | The organization manages user roles through its identity provider. MotherDuck accepts role grants only for service accounts and roles. | Manage that user in the identity provider. |
-| A Guide with `access = "organization"` fails with `Caller is not authorized to share this Guide` | Adding organization access to a Guide takes the Guide sharing capability, which only organization admins hold. The Guide owner can still remove organization access. | Apply the Guide with a SQL token for an organization admin, or keep `access = "user"`. |
+| `Caller is not authorized to share this Guide` | Adding a grant requires Guide sharing permission. | Use a read-write SQL token for a Builder who owns the Guide or an organization admin. The owner can still remove grants. |
+| `MotherDuck Guide role access unavailable` | The session does not accept an inline role audience. | Omit `role_names` and use a [Guide grant](../resources/guide_grant.md) per role. Set `access = "user"` to keep organization-wide access off. |
+| `MotherDuck grantee names are hidden` | The current SQL token can see a grant type but cannot identify its recipient. Terraform keeps the grant in state. | Refresh with a read-write SQL token for the Dive, Flight, or Guide owner or an organization admin. |
 | `MotherDuck did not store the access token description` | The MotherDuck region does not support token descriptions yet. | Remove `description` from the configuration, or retry after the region is updated. |
 
 ## Dive embed sessions and short-lived tokens

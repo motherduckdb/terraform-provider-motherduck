@@ -23,7 +23,7 @@ const (
 	contractGrantFlightID = "44444444-4444-4444-8444-444444444444"
 )
 
-// objectGrantsSQL keeps Dive and Flight grants in memory and answers the grant
+// objectGrantsSQL keeps Dive, Flight, and Guide grants in memory and answers the grant
 // statements and grantee listings the way MotherDuck does. The organization
 // grant is listed under the organization name.
 type objectGrantsSQL struct {
@@ -39,8 +39,8 @@ func newObjectGrantsSQL() *objectGrantsSQL {
 }
 
 var (
-	objectGrantStatement = regexp.MustCompile(`^(GRANT|REVOKE) (READ|RUN) ON (DIVE|FLIGHT) '([0-9a-f-]{36})' (?:TO|FROM) (?:(USER|ROLE) "([^"]+)"|(ORGANIZATION))$`)
-	objectGranteeListing = regexp.MustCompile(`^SELECT grantee_name, grantee_type, privilege FROM MD_LIST_(DIVE|FLIGHT)_GRANTEES\('([0-9a-f-]{36})'::UUID\)`)
+	objectGrantStatement = regexp.MustCompile(`^(GRANT|REVOKE) (READ|RUN) ON (DIVE|FLIGHT|GUIDE) '([0-9a-fA-F-]{36})' (?:TO|FROM) (?:(USER|ROLE) "([^"]+)"|(ORGANIZATION))$`)
+	objectGranteeListing = regexp.MustCompile(`^SELECT grantee_name, grantee_type, privilege FROM MD_LIST_(DIVE|FLIGHT|GUIDE)_GRANTEES\('([0-9a-fA-F-]{36})'::UUID\)`)
 )
 
 func (c *objectGrantsSQL) Exists(_ context.Context, query string, args ...any) (bool, error) {
@@ -48,7 +48,7 @@ func (c *objectGrantsSQL) Exists(_ context.Context, query string, args ...any) (
 		return false, fmt.Errorf("unexpected function probe: %q %#v", query, args)
 	}
 	name, _ := args[0].(string)
-	return name == "md_list_dive_grantees" || name == "md_list_flight_grantees", nil
+	return name == "md_list_dive_grantees" || name == "md_list_flight_grantees" || name == "md_list_guide_grantees", nil
 }
 
 func (c *objectGrantsSQL) Exec(_ context.Context, query string, args ...any) error {
@@ -58,8 +58,8 @@ func (c *objectGrantsSQL) Exec(_ context.Context, query string, args ...any) err
 	if m == nil || len(args) != 0 {
 		return fmt.Errorf("unexpected statement: %q %#v", query, args)
 	}
-	object, id := strings.ToLower(m[3]), m[4]
-	if (object == "dive") != (m[2] == "READ") {
+	object, id := strings.ToLower(m[3]), strings.ToLower(m[4])
+	if (object == "flight") != (m[2] == "RUN") {
 		return fmt.Errorf("Invalid Input Error: Permission '%s' is not supported on a %s", strings.ToLower(m[2]), object)
 	}
 	if c.deleted[id] {
@@ -85,12 +85,12 @@ func (c *objectGrantsSQL) QueryRowsJSON(_ context.Context, query string, args ..
 	if m == nil || len(args) != 0 {
 		return "", fmt.Errorf("unexpected query: %q %#v", query, args)
 	}
-	object, id := strings.ToLower(m[1]), m[2]
+	object, id := strings.ToLower(m[1]), strings.ToLower(m[2])
 	if c.deleted[id] {
 		return "", &duckdb.Error{Type: duckdb.ErrorTypeCatalog, Msg: "Catalog Error: Could not find " + strings.ToUpper(object[:1]) + object[1:] + " with id '" + id + "'"}
 	}
 	privilege := "run"
-	if object == "dive" {
+	if object != "flight" {
 		privilege = "read"
 	}
 	rows := []map[string]string{}
@@ -265,6 +265,61 @@ func TestContractObjectGrantLifecycle(t *testing.T) {
 	}
 	if len(client.grants) != 0 {
 		t.Fatalf("grants left after destroy: %v", client.grants)
+	}
+}
+
+func TestContractGuideGrantLifecycle(t *testing.T) {
+	client := newObjectGrantsSQL()
+	// A grant Terraform does not own must survive every change.
+	unmanaged := contractGuideID + "|user|alice"
+	client.grants[unmanaged] = true
+	role := contractGuideID + "|role|finance"
+	config := contractProviderConfig("http://127.0.0.1") + fmt.Sprintf(`
+resource "motherduck_guide_grant" "finance" {
+  guide_id     = %q
+  grantee_type = "role"
+  grantee_name = "finance"
+}
+
+data "motherduck_guide_grantees" "test" {
+  guide_id   = %q
+  depends_on = [motherduck_guide_grant.finance]
+}
+`, contractGuideID, contractGuideID)
+	resource.UnitTest(t, resource.TestCase{
+		ProtoV6ProviderFactories: contractProviderFactories(client),
+		Steps: []resource.TestStep{
+			{
+				Config: config,
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttr("motherduck_guide_grant.finance", "id", contractGuideID+"/role/finance"),
+					resource.TestCheckResourceAttr("data.motherduck_guide_grantees.test", "rows.#", "2"),
+					resource.TestCheckResourceAttr("data.motherduck_guide_grantees.test", "rows.0.grantee_type", "role"),
+					resource.TestCheckResourceAttr("data.motherduck_guide_grantees.test", "rows.0.grantee_name", "finance"),
+					resource.TestCheckResourceAttr("data.motherduck_guide_grantees.test", "rows.0.privilege", "read"),
+					resource.TestCheckResourceAttr("data.motherduck_guide_grantees.test", "rows.1.grantee_name", "alice"),
+				),
+			},
+			{ResourceName: "motherduck_guide_grant.finance", ImportState: true, ImportStateVerify: true},
+			{Config: config, PlanOnly: true},
+			{
+				Config: strings.ReplaceAll(config, contractGuideID, strings.ToUpper(contractGuideID)),
+				ConfigPlanChecks: resource.ConfigPlanChecks{PreApply: []plancheck.PlanCheck{
+					plancheck.ExpectResourceAction("motherduck_guide_grant.finance", plancheck.ResourceActionUpdate),
+				}},
+				Check: resource.TestCheckResourceAttr("motherduck_guide_grant.finance", "id", strings.ToUpper(contractGuideID)+"/role/finance"),
+			},
+			{
+				PreConfig: func() { client.revoke(role) },
+				Config:    config,
+				ConfigPlanChecks: resource.ConfigPlanChecks{PreApply: []plancheck.PlanCheck{
+					plancheck.ExpectResourceAction("motherduck_guide_grant.finance", plancheck.ResourceActionCreate),
+				}},
+			},
+		},
+	})
+	if client.granted(role) || !client.granted(unmanaged) || client.count("GRANT READ ON GUIDE") != 2 || client.count("REVOKE READ ON GUIDE") != 1 {
+		t.Fatalf("unexpected grant changes: %v, remaining grants: %v", client.execs, client.grants)
 	}
 }
 

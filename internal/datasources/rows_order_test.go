@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"math"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -130,5 +131,34 @@ func TestSortRowsByKeysDeterministicWithTieBreak(t *testing.T) {
 	want := `[{"name":"a","tag":"y"},{"name":"a","tag":"z"},{"name":"b","tag":"x"}]`
 	if string(got) != want {
 		t.Fatalf("sorted rows = %s, want %s", got, want)
+	}
+}
+
+func TestCompareRowValuesPreservesNumericOrder(t *testing.T) {
+	for _, pair := range [][2]string{
+		{"-10", "-2"},
+		{"9007199254740992", "9007199254740993"},
+		{"9223372036854775807", "9223372036854775808"},
+		{"18446744073709551614", "18446744073709551615"},
+		{"1.25", "2"},
+		{"99", "1e2"},
+	} {
+		a, b := json.Number(pair[0]), json.Number(pair[1])
+		if compareRowValues(a, b) >= 0 || compareRowValues(b, a) <= 0 || compareRowValues(a, a) != 0 {
+			t.Errorf("expected %s < %s", a, b)
+		}
+	}
+}
+
+func BenchmarkFlightRunOrdering(b *testing.B) {
+	// A shuffled page of distinct run numbers, as decoded with UseNumber.
+	rows := make([]map[string]any, 1000)
+	for i := range rows {
+		rows[i] = map[string]any{"run_number": json.Number(strconv.Itoa(10000 + (i*7919)%len(rows)))}
+	}
+	order := sortRowsByKeys(rowSortKey{field: "run_number", descending: true})
+	b.ReportAllocs()
+	for b.Loop() {
+		order(rows)
 	}
 }

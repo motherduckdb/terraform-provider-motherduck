@@ -1,0 +1,47 @@
+---
+page_title: "{{.Name}} {{.Type}} - {{.RenderedProviderName}}"
+subcategory: "Access control"
+description: |-
+{{ .Description | plainmarkdown | trimspace | prefixlines "  " }}
+---
+
+# {{.Name}} ({{.Type}})
+
+{{ .Description | trimspace }}
+
+Use one resource per grant. You can supply the UUID of an existing Guide
+without managing its Markdown in Terraform.
+
+Use a read-write SQL token. Builders can share Guides they own. Organization
+admins can share any Guide in their organization. The owner can revoke a
+grant even if they no longer have permission to share. MotherDuck can report
+a Guide you cannot manage as missing.
+
+## Example Usage
+
+{{tffile "examples/resources/motherduck_guide_grant/resource.tf"}}
+
+## Organization access
+
+The organization grant and [motherduck_guide](guide.md) `access` control the
+same setting. Choose one place to manage it.
+
+- For a Guide managed in Terraform, set `access = "organization"` to share
+  with everyone or `access = "user"` to keep only the owner and direct
+  grantees. You can still add user and role grants in either case.
+- To manage organization access here, omit `access` from the Guide and set
+  `grantee_type = "organization"` on the grant. Omit `grantee_name`.
+
+Refresh reads [motherduck_guide_grantees](../data-sources/guide_grantees.md).
+Terraform recreates a grant revoked outside Terraform. Destroy revokes only
+this grant, including one that existed before import. Other grants and role
+memberships may still give the principal access.
+
+{{ .SchemaMarkdown | trimspace }}
+
+## Import
+
+Use `<guide_id>/user/<username>`, `<guide_id>/role/<role_name>`, or
+`<guide_id>/organization`.
+
+{{codefile "shell" "examples/resources/motherduck_guide_grant/import.sh" | trimspace}}

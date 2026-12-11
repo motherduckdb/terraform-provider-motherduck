@@ -6,7 +6,7 @@ This index lists the headline change for every release.
 
 ## v0.4.6
 
-This release embeds DuckDB 2.0.1, which MotherDuck serves in production, and finds a secret whether its name was stored in lowercase or with the spelling it was created with. Version constraints such as `~> 0.4.0` select it. See the [v0.4.6 release notes](release-notes/v0.4.6.md).
+Manage Guide grants, page through Flight runs on the server, and check a SQL identity before creating a warehouse. The provider embeds DuckDB 2.0.1 and finds secrets stored by either DuckDB generation. See [what changed and how to upgrade](release-notes/v0.4.6.md).
 
 ## v0.4.5
 
