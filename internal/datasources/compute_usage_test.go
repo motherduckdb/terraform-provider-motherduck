@@ -65,8 +65,7 @@ func TestComputeUsageWindowValidation(t *testing.T) {
 		if (err != nil) != tc.wantErr {
 			t.Fatalf("window %s to %s: err = %v, want error %t", tc.start, tc.end, err, tc.wantErr)
 		}
-		var attrErr attributeConfigError
-		if err != nil && (!errors.As(err, &attrErr) || attrErr.attribute != "end_time") {
+		if err != nil && err.attribute != "end_time" {
 			t.Fatalf("window error must point at end_time: %#v", err)
 		}
 	}

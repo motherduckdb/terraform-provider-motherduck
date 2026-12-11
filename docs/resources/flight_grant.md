@@ -65,7 +65,7 @@ resource "motherduck_flight_grant" "operators" {
 
 ### Required
 
-- `flight_id` (String) ID of the Flight to grant `run` on. Must be a UUID. Changing it replaces the grant.
+- `flight_id` (String) ID of the Flight to grant `run` on. Must be a UUID. Changing the UUID replaces the grant. Changing only its letter case updates state in place.
 
 ### Optional
 

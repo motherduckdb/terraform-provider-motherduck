@@ -1,41 +1,32 @@
 ---
 page_title: "motherduck_guide_grantees Data Source - motherduck"
-subcategory: "Application definitions"
+subcategory: "Access control"
 description: |-
-  Reads the role audience of a Guide when the connected MotherDuck SQL session supports role-scoped Guide access.
+  Lists the users, roles, and organization that hold a grant on one MotherDuck Guide, read from MD_LIST_GUIDE_GRANTEES. Ownership alone does not appear as a grant. The Guide must be visible to the current principal. Rows are sorted by grantee type and grantee name.
 ---
 
 # motherduck_guide_grantees (Data Source)
 
-This experimental data source lists the roles that can read a Guide with
-role-scoped access. It reads the Guide's `access_role_names` column through
-`MD_GET_GUIDE` and returns no rows for user or organization access.
+Lists the users, roles, and organization that hold a grant on one MotherDuck Guide, read from `MD_LIST_GUIDE_GRANTEES`. Ownership alone does not appear as a grant. The Guide must be visible to the current principal. Rows are sorted by grantee type and grantee name.
 
-Production MotherDuck supports only user and organization Guide access today.
-Role-scoped access requires a session whose `MD_SET_GUIDE_ACCESS` accepts a
-`role_names` parameter. Without it, the data source returns an explicit
-unavailable-feature diagnostic. An organization-admin token alone does not make
-the feature available.
+Each row is one direct grant. Role membership is not expanded. A Guide with
+no grants returns an empty list. Use a read-write SQL token for the owner
+or an organization admin to see names. Other readers can see grant types
+with null names.
 
-Check the authenticated session before using this data source:
-
-```sql
-SELECT count(*)
-FROM duckdb_functions()
-WHERE lower(function_name) = 'md_set_guide_access'
-  AND list_contains(parameters, 'role_names');
-```
-
-For documented private and organization-wide Guide visibility, see
-[MD_SET_GUIDE_ACCESS](https://motherduck.com/docs/sql-reference/motherduck-sql-reference/guides/md-set-guide-access/).
+Earlier experimental versions of this data source expected only roles.
+To select roles from the full listing, filter on `row.grantee_type == "role"`.
+To manage a grant, use [motherduck_guide_grant](../resources/guide_grant.md).
 
 ## Example Usage
-
-Use an existing Guide ID in a session that supports role-scoped Guide access:
 
 ```terraform
 data "motherduck_guide_grantees" "revenue" {
   guide_id = "123e4567-e89b-42d3-a456-426614174000"
+}
+
+output "revenue_shared_with_organization" {
+  value = anytrue([for row in data.motherduck_guide_grantees.revenue.rows : row.grantee_type == "organization"])
 }
 ```
 
@@ -56,6 +47,6 @@ data "motherduck_guide_grantees" "revenue" {
 
 Read-Only:
 
-- `grantee_name` (String) Role name.
-- `grantee_type` (String) Grantee type. Always `role`.
-- `privilege` (String) Granted Guide privilege. Always `read`.
+- `grantee_name` (String) User name, role name, or organization name. Null when the caller cannot see grantee names.
+- `grantee_type` (String) Grantee type: `user`, `role`, or `organization`.
+- `privilege` (String) Granted Guide privilege. Currently always `read`.

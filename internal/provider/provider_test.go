@@ -34,6 +34,7 @@ func TestProviderRegistersResourcesAndDataSources(t *testing.T) {
 		"motherduck_flight_grant",
 		"motherduck_flight_run",
 		"motherduck_guide",
+		"motherduck_guide_grant",
 		"motherduck_role",
 		"motherduck_role_grant",
 		"motherduck_schema",

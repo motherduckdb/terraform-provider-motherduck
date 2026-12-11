@@ -2,12 +2,12 @@
 page_title: "motherduck_flight_runs Data Source - motherduck"
 subcategory: "Application definitions"
 description: |-
-  Lists runs for one MotherDuck Flight. MotherDuck returns the 50 newest runs when limit is omitted, so set limit and offset to read more. MotherDuck reads the newest limit plus offset runs, so that sum must not exceed 4294967295, counting an unset limit as 50. Rows in the returned page are sorted newest run first.
+  Lists runs for one MotherDuck Flight, newest first. MotherDuck skips offset runs and returns up to limit runs, defaulting to 50. New runs can shift the results between page requests.
 ---
 
 # motherduck_flight_runs (Data Source)
 
-Lists runs for one MotherDuck Flight. MotherDuck returns the 50 newest runs when `limit` is omitted, so set `limit` and `offset` to read more. MotherDuck reads the newest `limit` plus `offset` runs, so that sum must not exceed 4294967295, counting an unset `limit` as 50. Rows in the returned page are sorted newest run first.
+Lists runs for one MotherDuck Flight, newest first. MotherDuck skips `offset` runs and returns up to `limit` runs, defaulting to 50. New runs can shift the results between page requests.
 
 This data source inspects existing objects without taking lifecycle ownership.
 Use it after the referenced objects exist and with credentials that can read
@@ -61,4 +61,6 @@ Read-Only:
 - `run_number` (String) Flight run number.
 - `scheduled_at` (String) Scheduled run timestamp.
 - `started_at` (String) Run start timestamp.
+- `started_by_id` (String) ID of the user or service account that started the run, when available.
+- `started_by_name` (String) Name of the user or service account that started the run, when available.
 - `status` (String) Flight run status.

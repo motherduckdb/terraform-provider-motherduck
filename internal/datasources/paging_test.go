@@ -11,9 +11,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
-	"github.com/hashicorp/terraform-plugin-framework/tfsdk"
 	"github.com/hashicorp/terraform-plugin-framework/types"
-	"github.com/hashicorp/terraform-plugin-go/tftypes"
 )
 
 const testUUID = "123e4567-e89b-42d3-a456-426614174000"
@@ -42,26 +40,6 @@ func buildSpec(t *testing.T, name string, model rowsModel) string {
 		t.Fatalf("%s build: %v", name, err)
 	}
 	return query
-}
-
-// rowsConfig builds a configuration for a rows data source with every
-// attribute null except values.
-func rowsConfig(t *testing.T, spec rowSpec, values map[string]tftypes.Value) tfsdk.Config {
-	t.Helper()
-	var resp datasource.SchemaResponse
-	(&rowsDataSource{spec: spec}).Schema(t.Context(), datasource.SchemaRequest{}, &resp)
-	objectType, ok := resp.Schema.Type().TerraformType(t.Context()).(tftypes.Object)
-	if !ok {
-		t.Fatal("schema type is not an object")
-	}
-	all := map[string]tftypes.Value{}
-	for name, attrType := range objectType.AttributeTypes {
-		all[name] = tftypes.NewValue(attrType, nil)
-	}
-	for name, value := range values {
-		all[name] = value
-	}
-	return tfsdk.Config{Schema: resp.Schema, Raw: tftypes.NewValue(objectType, all)}
 }
 
 // Live, md_list_files on the public Azure path
@@ -99,20 +77,18 @@ func TestFilesNativeWindowFitsUInteger(t *testing.T) {
 	}
 }
 
-// MotherDuck slices a page of 2*limit runs for a nonzero offset, so a limit
-// of 10 at offset 15 returned 5 runs live. The provider reads the newest
-// limit plus offset runs and pages in SQL instead.
-func TestFlightRunsAppliesOffsetInSQL(t *testing.T) {
+func TestFlightRunsUsesNativePaging(t *testing.T) {
 	ids := `flight_id := '` + testUUID + `'::UUID)`
 	for _, tc := range []struct {
 		name  string
 		model rowsModel
 		want  string
 	}{
-		{"limit and offset", rowsModel{Limit: types.Int64Value(10), Offset: types.Int64Value(15)}, `SELECT * FROM MD_LIST_FLIGHT_RUNS("LIMIT" := 25, ` + ids + ` ORDER BY run_number DESC LIMIT 10 OFFSET 15`},
-		{"offset only", rowsModel{Offset: types.Int64Value(15)}, `SELECT * FROM MD_LIST_FLIGHT_RUNS("LIMIT" := 65, ` + ids + ` ORDER BY run_number DESC OFFSET 15`},
+		{"limit and offset", rowsModel{Limit: types.Int64Value(10), Offset: types.Int64Value(15)}, `SELECT * FROM MD_LIST_FLIGHT_RUNS("LIMIT" := 10, "OFFSET" := 15, ` + ids},
+		{"offset only", rowsModel{Offset: types.Int64Value(15)}, `SELECT * FROM MD_LIST_FLIGHT_RUNS("OFFSET" := 15, ` + ids},
 		{"limit only", rowsModel{Limit: types.Int64Value(10)}, `SELECT * FROM MD_LIST_FLIGHT_RUNS("LIMIT" := 10, ` + ids},
-		{"zero offset", rowsModel{Limit: types.Int64Value(10), Offset: types.Int64Value(0)}, `SELECT * FROM MD_LIST_FLIGHT_RUNS("LIMIT" := 10, ` + ids},
+		{"zero offset", rowsModel{Limit: types.Int64Value(10), Offset: types.Int64Value(0)}, `SELECT * FROM MD_LIST_FLIGHT_RUNS("LIMIT" := 10, "OFFSET" := 0, ` + ids},
+		{"independent bounds", rowsModel{Limit: types.Int64Value(10), Offset: types.Int64Value(maxUInteger)}, `SELECT * FROM MD_LIST_FLIGHT_RUNS("LIMIT" := 10, "OFFSET" := 4294967295, ` + ids},
 		{"unpaged", rowsModel{}, `SELECT * FROM MD_LIST_FLIGHT_RUNS(` + ids},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -124,40 +100,20 @@ func TestFlightRunsAppliesOffsetInSQL(t *testing.T) {
 	}
 }
 
-// The window MD_LIST_FLIGHT_RUNS reads must fit UINTEGER. A larger window
-// has no fallback, so it fails at plan time.
-func TestFlightRunsWindowFailsAtPlanTime(t *testing.T) {
+func TestFlightRunStarterColumns(t *testing.T) {
 	spec := findSpec(t, "flight_runs")
-	str := func(value string) tftypes.Value { return tftypes.NewValue(tftypes.String, value) }
-	num := func(value int64) tftypes.Value { return tftypes.NewValue(tftypes.Number, value) }
-	unknown := tftypes.NewValue(tftypes.Number, tftypes.UnknownValue)
-	for name, tc := range map[string]struct {
-		values  map[string]tftypes.Value
-		wantErr bool
-	}{
-		"fits":                  {map[string]tftypes.Value{"limit": num(4294967285), "offset": num(10)}, false},
-		"too large":             {map[string]tftypes.Value{"limit": num(4294967285), "offset": num(11)}, true},
-		"offset without limit":  {map[string]tftypes.Value{"offset": num(4294967246)}, true},
-		"unknown offset":        {map[string]tftypes.Value{"limit": num(4294967295), "offset": unknown}, false},
-		"limit without offset":  {map[string]tftypes.Value{"limit": num(4294967295)}, false},
-		"offset at the maximum": {map[string]tftypes.Value{"offset": num(4294967245)}, false},
-	} {
-		t.Run(name, func(t *testing.T) {
-			tc.values["flight_id"] = str(testUUID)
-			var resp datasource.ValidateConfigResponse
-			(&rowsDataSource{spec: spec}).ValidateConfig(t.Context(), datasource.ValidateConfigRequest{Config: rowsConfig(t, spec, tc.values)}, &resp)
-			if resp.Diagnostics.HasError() != tc.wantErr {
-				t.Fatalf("diagnostics = %v, want error %t", resp.Diagnostics, tc.wantErr)
-			}
-		})
+	row := typedRow(t, spec, `[{"started_by_id":"`+testUUID+`","started_by_name":"svc_jobs"}]`)
+	if row["started_by_id"].ValueString() != testUUID || row["started_by_name"].ValueString() != "svc_jobs" {
+		t.Fatalf("unexpected run starter: %v", row)
 	}
-	if _, err := spec.build(rowsModel{FlightID: types.StringValue(testUUID), Limit: types.Int64Value(4294967295), Offset: types.Int64Value(1)}); err == nil {
-		t.Fatal("build accepts a window above 4294967295")
+	older := typedRow(t, spec, `[{"run_number":1}]`)
+	if !older["started_by_id"].IsNull() || !older["started_by_name"].IsNull() {
+		t.Fatalf("missing run starter should stay null: %v", older)
 	}
 }
 
 // Live, MD_LIST_FLIGHTS("LIMIT" := 0) returns every Flight,
-// MD_LIST_FLIGHT_RUNS("LIMIT" := 0) fails with an internal error, and
+// MD_LIST_FLIGHT_RUNS("LIMIT" := 0) rejects a zero limit, and
 // MD_LIST_DIVE_VERSIONS("limit" := 0) fails with "Could not find Dive Or Not
 // Authorized". A zero limit must return no rows and never reach the server.
 func TestLimitZeroReturnsNoRows(t *testing.T) {
@@ -233,7 +189,9 @@ func TestTypedRowsMatchLiveColumns(t *testing.T) {
 		// DDB_1_5_6_V6), confirmed live on 2026-11-20. Older clients report
 		// run_finished_ts instead of start_time and end_time, which the
 		// deprecated attribute covers.
-		"agent_usage":        "start_time,end_time,user_id,user_name,surface,session_id,run_seq,ai_units",
+		"agent_usage": "start_time,end_time,user_id,user_name,surface,session_id,run_seq,ai_units",
+		// Guide grantees and Flight run columns confirmed on v2.0.1-2026-12-238.
+		"guide_grantees":     "grantee_name,grantee_type,privilege",
 		"dive_grantees":      "grantee_name,grantee_type,privilege",
 		"flight_grantees":    "grantee_name,grantee_type,privilege",
 		"dives":              "id,title,description,owner_id,current_version,created_at,updated_at,owner_name,status,status_changed_at,status_set_by,status_applies_to_version,required_resources",
@@ -242,7 +200,7 @@ func TestTypedRowsMatchLiveColumns(t *testing.T) {
 		"flights":            "flight_id,flight_name,schedule_cron,schedule_status,status,current_version,created_at,updated_at,owner_name",
 		"flight":             "flight_id,flight_name,schedule_cron,schedule_status,status,current_version,created_at,updated_at,owner_name",
 		"flight_versions":    "version_id,flight_id,flight_version,created_at,access_token_name,flight_secret_names,config,max_runtime_sec,instance_type",
-		"flight_runs":        "run_id,flight_id,flight_name,flight_version,config,run_number,is_scheduled,status,created_at,started_at,ended_at,scheduled_at,cancelled_at,exit_code",
+		"flight_runs":        "run_id,flight_id,flight_name,flight_version,config,run_number,is_scheduled,status,created_at,started_at,ended_at,scheduled_at,cancelled_at,exit_code,started_by_id,started_by_name",
 		"flight_logs":        "line_number,reported_at,line",
 		"guides":             "id,topic,title,description,owner_id,owner_name,access,current_version,created_at,updated_at",
 		"guide":              "id,topic,title,description,owner_id,owner_name,access,current_version,created_at,updated_at,version,version_change_comment,version_external_id,version_created_at,references,content",

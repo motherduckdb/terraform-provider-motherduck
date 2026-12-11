@@ -2,12 +2,12 @@
 page_title: "motherduck_dive_grantees Data Source - motherduck"
 subcategory: "Access control"
 description: |-
-  Lists the users, roles, and organization that hold a grant on one MotherDuck Dive, read from MD_LIST_DIVE_GRANTEES. The owner always has access and is not listed. The Dive must be visible to the current principal. Rows are sorted by grantee type and grantee name.
+  Lists the users, roles, and organization that hold a grant on one MotherDuck Dive, read from MD_LIST_DIVE_GRANTEES. Ownership alone does not appear as a grant. The Dive must be visible to the current principal. Rows are sorted by grantee type and grantee name.
 ---
 
 # motherduck_dive_grantees (Data Source)
 
-Lists the users, roles, and organization that hold a grant on one MotherDuck Dive, read from `MD_LIST_DIVE_GRANTEES`. The owner always has access and is not listed. The Dive must be visible to the current principal. Rows are sorted by grantee type and grantee name.
+Lists the users, roles, and organization that hold a grant on one MotherDuck Dive, read from `MD_LIST_DIVE_GRANTEES`. Ownership alone does not appear as a grant. The Dive must be visible to the current principal. Rows are sorted by grantee type and grantee name.
 
 Each row is one grant. The organization grant appears as one row with
 `grantee_type` `organization` and the organization name as `grantee_name`.
@@ -52,6 +52,6 @@ output "revenue_dive_is_shared_with_the_organization" {
 
 Read-Only:
 
-- `grantee_name` (String) User name, role name, or organization name.
+- `grantee_name` (String) User name, role name, or organization name. Null when the caller cannot see grantee names.
 - `grantee_type` (String) Grantee type: `user`, `role`, or `organization`.
 - `privilege` (String) Granted Dive privilege. Currently always `read`.

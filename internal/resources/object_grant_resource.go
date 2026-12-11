@@ -16,6 +16,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/motherduckdb/terraform-provider-motherduck/internal/retry"
 	"github.com/motherduckdb/terraform-provider-motherduck/internal/sqlbuild"
+	"github.com/motherduckdb/terraform-provider-motherduck/internal/tfvalidators"
 )
 
 // objectGrantKind describes one kind of MotherDuck object whose access is
@@ -39,14 +40,24 @@ type objectGrantKind struct {
 
 // gone reports whether an error means the object no longer exists, or is one
 // the current principal cannot manage. The grant statements and grantee
-// listings report both as a Catalog Error that starts "Could not find Dive" or
-// "Could not find Flight".
+// listings report both with the object label and optionally its UUID. A
+// missing dependency or an explicit authorization failure must retain state.
 func (k objectGrantKind) gone(err error) bool {
 	var duckErr *duckdb.Error
 	if !errors.As(err, &duckErr) || duckErr.Type != duckdb.ErrorTypeCatalog {
 		return false
 	}
-	return strings.Contains(strings.ToLower(duckErr.Msg), "could not find "+strings.ToLower(k.label))
+	message := strings.ToLower(strings.TrimSpace(duckErr.Msg))
+	missing := "catalog error: could not find " + k.name
+	if message == missing {
+		return true
+	}
+	id, ok := strings.CutPrefix(message, missing+" with id '")
+	if !ok || !strings.HasSuffix(id, "'") {
+		return false
+	}
+	_, valid := tfvalidators.ValidateUUIDValue(strings.TrimSuffix(id, "'"), k.label+" ID")
+	return valid
 }
 
 var (
@@ -58,6 +69,15 @@ var (
 		listFunction: "md_list_dive_grantees",
 		effect:       "The grantee can then open the Dive. Reading the data behind it still needs access to the databases and shares the Dive queries.",
 		granters:     "The owner of a Dive and organization admins can grant access to it",
+	}
+	guideGrantKind = objectGrantKind{
+		name:         "guide",
+		label:        "Guide",
+		keyword:      "GUIDE",
+		privilege:    "read",
+		listFunction: "md_list_guide_grantees",
+		effect:       "The grantee and their agents can read the Guide. Access to referenced data is separate.",
+		granters:     "Builders can share their own Guides and organization admins can share any Guide in their organization",
 	}
 	flightGrantKind = objectGrantKind{
 		name:         "flight",
@@ -87,6 +107,10 @@ func NewDiveGrantResource() resource.Resource {
 	return &objectGrantResource{kind: diveGrantKind}
 }
 
+func NewGuideGrantResource() resource.Resource {
+	return &objectGrantResource{kind: guideGrantKind}
+}
+
 func NewFlightGrantResource() resource.Resource {
 	return &objectGrantResource{kind: flightGrantKind}
 }
@@ -111,8 +135,8 @@ func (r *objectGrantResource) Schema(ctx context.Context, req resource.SchemaReq
 			},
 			r.idAttribute(): schema.StringAttribute{
 				Required:            true,
-				MarkdownDescription: fmt.Sprintf("ID of the %s to grant `%s` on. Must be a UUID. Changing it replaces the grant.", kind.label, kind.privilege),
-				PlanModifiers:       stringRequiresReplace(),
+				MarkdownDescription: fmt.Sprintf("ID of the %s to grant `%s` on. Must be a UUID. Changing the UUID replaces the grant. Changing only its letter case updates state in place.", kind.label, kind.privilege),
+				PlanModifiers:       identifierRequiresReplace(),
 				Validators:          uuidValidators(),
 			},
 			"grantee_type": schema.StringAttribute{
@@ -256,16 +280,23 @@ func (r *objectGrantResource) Read(ctx context.Context, req resource.ReadRequest
 		resp.Diagnostics.AddError(fmt.Sprintf("Unable to read MotherDuck %s grant", r.kind.label), err.Error())
 		return
 	}
-	if !objectGrantListed(rows, state, r.kind.privilege) {
+	listed, hidden := objectGrantListed(rows, state, r.kind.privilege)
+	if !listed && hidden {
+		resp.Diagnostics.AddError("MotherDuck grantee names are hidden",
+			fmt.Sprintf("MotherDuck returned %s grants without names, so Terraform cannot tell whether this grant still exists. Use a read-write SQL token for the %s owner or an organization admin to refresh it.", r.kind.label, r.kind.label))
+		return
+	}
+	if !listed {
 		resp.State.RemoveResource(ctx)
 		return
 	}
 	r.store(ctx, &resp.State, state, &resp.Diagnostics)
 }
 
-// objectGrantListed reports whether the grantee listing holds the grant. The
-// organization row carries the organization name, so it matches on type alone.
-func objectGrantListed(rows []map[string]any, model objectGrantModel, privilege string) bool {
+// A reader can see grant types without names. An unnamed row of the right
+// type and privilege could be the requested grant. Organization grants only
+// need the type, even when the organization name is hidden.
+func objectGrantListed(rows []map[string]any, model objectGrantModel, privilege string) (listed, hidden bool) {
 	for _, row := range rows {
 		granteeType, _ := row["grantee_type"].(string)
 		granteeName, _ := row["grantee_name"].(string)
@@ -274,22 +305,24 @@ func objectGrantListed(rows []map[string]any, model objectGrantModel, privilege 
 			continue
 		}
 		if strings.EqualFold(granteeType, "organization") || strings.EqualFold(granteeName, model.GranteeName.ValueString()) {
-			return true
+			return true, false
+		}
+		if granteeName == "" {
+			hidden = true
 		}
 	}
-	return false
+	return false, hidden
 }
 
-// Update runs only when the principal changes letter case, because any other
-// change replaces the grant. MotherDuck resolves principals case-insensitively,
-// so the grant is unchanged and only state is updated.
+// A change in the case of a UUID or principal updates only its spelling.
+// Revoking the grant first would interrupt access to the same object.
 func (r *objectGrantResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
 	plan := r.load(ctx, req.Plan, &resp.Diagnostics)
 	state := r.load(ctx, req.State, &resp.Diagnostics)
 	if resp.Diagnostics.HasError() {
 		return
 	}
-	if plan.ObjectID.ValueString() != state.ObjectID.ValueString() || plan.GranteeType.ValueString() != state.GranteeType.ValueString() || !strings.EqualFold(plan.GranteeName.ValueString(), state.GranteeName.ValueString()) {
+	if !strings.EqualFold(plan.ObjectID.ValueString(), state.ObjectID.ValueString()) || plan.GranteeType.ValueString() != state.GranteeType.ValueString() || !strings.EqualFold(plan.GranteeName.ValueString(), state.GranteeName.ValueString()) {
 		resp.Diagnostics.AddError(fmt.Sprintf("%s grant updates are not supported", r.kind.label), "Replace the grant to change its object or principal.")
 		return
 	}
@@ -364,7 +397,7 @@ func (r *objectGrantResource) grantErrorDetail(err error) string {
 		return detail + "\n\nThe role must exist before it can receive a grant. Reference the `motherduck_role` resource so Terraform creates the role first."
 	case r.kind.gone(err):
 		return detail + fmt.Sprintf("\n\nMotherDuck reports a missing %s and a %s the current principal cannot manage in the same way. %s, so use a MotherDuck token for such a principal.", r.kind.label, r.kind.label, r.kind.granters)
-	case strings.Contains(lower, "can add grants"):
+	case strings.Contains(lower, "can add grants"), strings.Contains(lower, "not authorized to share this guide"):
 		return detail + "\n\n" + r.kind.granters + ". Use a MotherDuck token for such a principal in the provider `token` argument or MOTHERDUCK_TOKEN."
 	case strings.Contains(lower, "syntax error"):
 		return detail + fmt.Sprintf("\n\nThe connected MotherDuck client does not support GRANT ON %s. Confirm the account, region, and client support this feature before using the %s resource.", r.kind.keyword, r.typeName())

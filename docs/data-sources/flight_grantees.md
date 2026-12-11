@@ -2,12 +2,12 @@
 page_title: "motherduck_flight_grantees Data Source - motherduck"
 subcategory: "Access control"
 description: |-
-  Lists the users, roles, and organization that hold a grant on one MotherDuck Flight, read from MD_LIST_FLIGHT_GRANTEES. The owner always has access and is not listed. The Flight must be visible to the current principal. Rows are sorted by grantee type and grantee name.
+  Lists the users, roles, and organization that hold a grant on one MotherDuck Flight, read from MD_LIST_FLIGHT_GRANTEES. Ownership alone does not appear as a grant. The Flight must be visible to the current principal. Rows are sorted by grantee type and grantee name.
 ---
 
 # motherduck_flight_grantees (Data Source)
 
-Lists the users, roles, and organization that hold a grant on one MotherDuck Flight, read from `MD_LIST_FLIGHT_GRANTEES`. The owner always has access and is not listed. The Flight must be visible to the current principal. Rows are sorted by grantee type and grantee name.
+Lists the users, roles, and organization that hold a grant on one MotherDuck Flight, read from `MD_LIST_FLIGHT_GRANTEES`. Ownership alone does not appear as a grant. The Flight must be visible to the current principal. Rows are sorted by grantee type and grantee name.
 
 Each row is one grant. The organization grant appears as one row with
 `grantee_type` `organization` and the organization name as `grantee_name`.
@@ -51,6 +51,6 @@ output "refresh_crm_runners" {
 
 Read-Only:
 
-- `grantee_name` (String) User name, role name, or organization name.
+- `grantee_name` (String) User name, role name, or organization name. Null when the caller cannot see grantee names.
 - `grantee_type` (String) Grantee type: `user`, `role`, or `organization`.
 - `privilege` (String) Granted Flight privilege. Currently always `run`.

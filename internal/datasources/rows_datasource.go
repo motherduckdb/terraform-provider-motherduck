@@ -1,9 +1,9 @@
 package datasources
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"math/big"
 	"sort"
@@ -315,6 +315,17 @@ func compareRowValues(left, right any) int {
 			return 1
 		}
 	}
+	// Run and version numbers are normally integers. Avoid constructing two
+	// arbitrary-precision floats for every comparison in a large page.
+	if l, ok := left.(json.Number); ok {
+		if r, ok := right.(json.Number); ok {
+			li, lerr := l.Int64()
+			ri, rerr := r.Int64()
+			if lerr == nil && rerr == nil {
+				return cmp.Compare(li, ri)
+			}
+		}
+	}
 	if leftNumber, ok := rowNumber(left); ok {
 		if rightNumber, ok := rowNumber(right); ok {
 			return leftNumber.Cmp(rightNumber)
@@ -368,21 +379,6 @@ func (d *rowsDataSource) functionAvailable(ctx context.Context, client sqlfunc.E
 		diags.AddError(
 			"MotherDuck SQL function unavailable",
 			fmt.Sprintf("%s is not exposed by the current MotherDuck SQL session. Confirm the account, region, and client support this feature before using the motherduck_%s data source.", d.spec.requiredFunction, d.spec.name),
-		)
-		return false
-	}
-	if d.spec.requiredParameter == "" {
-		return true
-	}
-	available, err = sqlfunc.ParameterExists(ctx, client, d.spec.requiredFunction, d.spec.requiredParameter)
-	if err != nil {
-		diags.AddError("Unable to inspect MotherDuck SQL functions", err.Error())
-		return false
-	}
-	if !available {
-		diags.AddError(
-			"MotherDuck SQL feature unavailable",
-			fmt.Sprintf("%s does not accept %s in the current MotherDuck SQL session. Confirm the account, region, and client support this feature before using the motherduck_%s data source.", strings.ToUpper(d.spec.requiredFunction), d.spec.requiredParameter, d.spec.name),
 		)
 		return false
 	}
@@ -603,12 +599,7 @@ func (d *rowsDataSource) validateModel(model rowsModel, diags *diag.Diagnostics)
 		return
 	}
 	if err := d.spec.validate(model); err != nil {
-		var attrErr attributeConfigError
-		if errors.As(err, &attrErr) {
-			diags.AddAttributeError(path.Root(attrErr.attribute), attrErr.summary, attrErr.Error())
-			return
-		}
-		diags.AddAttributeError(path.Root("offset"), "Invalid MotherDuck data source paging", err.Error())
+		diags.AddAttributeError(path.Root(err.attribute), err.summary, err.Error())
 	}
 }
 

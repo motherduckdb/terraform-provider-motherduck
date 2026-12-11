@@ -52,6 +52,9 @@ func TestObjectGrantStatements(t *testing.T) {
 		model objectGrantModel
 		grant string
 	}{
+		"guide user":  {guideGrantKind, grantModel("user", types.StringValue("alice")), `GRANT READ ON GUIDE '` + testGrantObjectID + `' TO USER "alice"`},
+		"guide role":  {guideGrantKind, grantModel("role", types.StringValue("finance")), `GRANT READ ON GUIDE '` + testGrantObjectID + `' TO ROLE "finance"`},
+		"guide org":   {guideGrantKind, grantModel("organization", types.StringNull()), `GRANT READ ON GUIDE '` + testGrantObjectID + `' TO ORGANIZATION`},
 		"dive user":   {diveGrantKind, grantModel("user", types.StringValue("alice")), `GRANT READ ON DIVE '` + testGrantObjectID + `' TO USER "alice"`},
 		"dive role":   {diveGrantKind, grantModel("role", types.StringValue("finance")), `GRANT READ ON DIVE '` + testGrantObjectID + `' TO ROLE "finance"`},
 		"dive org":    {diveGrantKind, grantModel("organization", types.StringNull()), `GRANT READ ON DIVE '` + testGrantObjectID + `' TO ORGANIZATION`},
@@ -99,7 +102,7 @@ func TestObjectGrantListed(t *testing.T) {
 	}
 	for name, tc := range tests {
 		t.Run(name, func(t *testing.T) {
-			if got := objectGrantListed(rows, tc.model, "read"); got != tc.want {
+			if got, hidden := objectGrantListed(rows, tc.model, "read"); got != tc.want || hidden {
 				t.Fatalf("listed = %t, want %t", got, tc.want)
 			}
 		})
@@ -115,6 +118,11 @@ func TestObjectGrantGone(t *testing.T) {
 		err  error
 		want bool
 	}{
+		"guide listing":           {guideGrantKind, grantGoneError("Guide"), true},
+		"guide statement":         {guideGrantKind, catalog("Catalog Error: Could not find Guide"), true},
+		"guide reference":         {guideGrantKind, catalog("Catalog Error: Could not find Guide reference"), false},
+		"guide authorization":     {guideGrantKind, catalog("Catalog Error: Could not find Guide or not authorized"), false},
+		"dive dependency":         {diveGrantKind, catalog("Catalog Error: Could not find Dive version"), false},
 		"dive listing":            {diveGrantKind, grantGoneError("Dive"), true},
 		"dive statement":          {diveGrantKind, catalog("Catalog Error: Could not find Dive"), true},
 		"flight listing":          {flightGrantKind, grantGoneError("Flight"), true},
@@ -234,6 +242,36 @@ func TestObjectGrantRead(t *testing.T) {
 	}
 }
 
+func TestObjectGrantReadWithHiddenNames(t *testing.T) {
+	for _, kind := range []objectGrantKind{diveGrantKind, flightGrantKind, guideGrantKind} {
+		t.Run(kind.name, func(t *testing.T) {
+			client := &scriptedAppSQL{queryJSON: func(string) (string, error) {
+				return `[{"grantee_name":null,"grantee_type":"role","privilege":"` + kind.privilege + `"},
+                    {"grantee_name":null,"grantee_type":"organization","privilege":"` + kind.privilege + `"}]`, nil
+			}}
+			res := grantResource(kind, client)
+			for _, tc := range []struct {
+				model           objectGrantModel
+				hidden, removed bool
+			}{
+				{grantModel("role", types.StringValue("finance")), true, false},
+				{grantModel("organization", types.StringNull()), false, false},
+				{grantModel("user", types.StringValue("alice")), false, true},
+			} {
+				state := grantState(t, res, tc.model)
+				resp := resource.ReadResponse{State: state}
+				res.Read(t.Context(), resource.ReadRequest{State: state}, &resp)
+				if resp.Diagnostics.HasError() != tc.hidden || resp.State.Raw.IsNull() != tc.removed {
+					t.Fatalf("%s: removed=%t diagnostics=%v", tc.model.GranteeType, resp.State.Raw.IsNull(), resp.Diagnostics)
+				}
+				if tc.hidden && (!hasErrorSummary(resp.Diagnostics, "MotherDuck grantee names are hidden") || !resp.State.Raw.Equal(state.Raw)) {
+					t.Fatalf("hidden names should retain state with an actionable diagnostic: %v", resp.Diagnostics)
+				}
+			}
+		})
+	}
+}
+
 func TestObjectGrantReadNeedsTheListingFunction(t *testing.T) {
 	client := &scriptedAppSQL{functionOK: func(string) bool { return false }}
 	res := grantResource(flightGrantKind, client)
@@ -324,6 +362,7 @@ func TestObjectGrantErrorDetail(t *testing.T) {
 		err  error
 		want string
 	}{
+		"guide sharing":     {grantResource(guideGrantKind, &scriptedAppSQL{}), errors.New("Caller is not authorized to share this Guide"), "Builders can share their own Guides"},
 		"unknown user":      {dive, errors.New("Catalog Error: Unable to find user alice"), "as `motherduck_users` lists it"},
 		"unknown role":      {dive, errors.New("Catalog Error: Unable to find role finance"), "Reference the `motherduck_role` resource"},
 		"dive not visible":  {dive, grantGoneError("Dive"), "The owner of a Dive and organization admins can grant access to it"},
