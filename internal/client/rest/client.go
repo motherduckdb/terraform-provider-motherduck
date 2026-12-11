@@ -39,8 +39,9 @@ type Client struct {
 // listing per managed service account, so without it an organization with
 // many service accounts walks the whole user list once per account.
 type userListCache struct {
-	mu      sync.Mutex
-	entries map[string]userListEntry
+	mu       sync.Mutex
+	entries  map[string]userListEntry
+	inflight map[string]chan struct{}
 }
 
 type userListEntry struct {
@@ -116,7 +117,7 @@ func New(baseURL, token string, opts ...Option) (*Client, error) {
 		token:      strings.TrimSpace(token),
 		userAgent:  o.userAgent,
 		httpClient: httpClient,
-		users:      &userListCache{entries: map[string]userListEntry{}},
+		users:      &userListCache{entries: map[string]userListEntry{}, inflight: map[string]chan struct{}{}},
 	}, nil
 }
 
@@ -185,6 +186,10 @@ func (c *Client) forgetUsers() {
 	}
 	c.users.mu.Lock()
 	c.users.entries = map[string]userListEntry{}
+	for key, done := range c.users.inflight {
+		delete(c.users.inflight, key)
+		close(done)
+	}
 	c.users.mu.Unlock()
 }
 
@@ -199,17 +204,44 @@ func (c *Client) ListUsersRecent(ctx context.Context, filter ListUsersFilter, ma
 		return users, false, err
 	}
 	key := filter.cacheKey()
-	c.users.mu.Lock()
-	defer c.users.mu.Unlock()
-	if entry, ok := c.users.entries[key]; ok && time.Since(entry.fetched) <= maxAge {
-		return entry.users, true, nil
+	for {
+		if err := ctx.Err(); err != nil {
+			return nil, false, err
+		}
+		c.users.mu.Lock()
+		if entry, ok := c.users.entries[key]; ok && time.Since(entry.fetched) <= maxAge {
+			c.users.mu.Unlock()
+			return entry.users, true, nil
+		}
+		if call, ok := c.users.inflight[key]; ok {
+			c.users.mu.Unlock()
+			select {
+			case <-call:
+				continue
+			case <-ctx.Done():
+				return nil, false, ctx.Err()
+			}
+		}
+		call := make(chan struct{})
+		c.users.inflight[key] = call
+		c.users.mu.Unlock()
+
+		users, err = c.ListUsers(ctx, filter)
+		c.users.mu.Lock()
+		current, active := c.users.inflight[key]
+		if active && current == call {
+			delete(c.users.inflight, key)
+			if err == nil {
+				c.users.entries[key] = userListEntry{users: users, fetched: time.Now()}
+			}
+			close(call)
+		}
+		c.users.mu.Unlock()
+		if !active || current != call {
+			continue
+		}
+		return users, false, err
 	}
-	users, err = c.ListUsers(ctx, filter)
-	if err != nil {
-		return nil, false, err
-	}
-	c.users.entries[key] = userListEntry{users: users, fetched: time.Now()}
-	return users, false, nil
 }
 
 func (f ListUsersFilter) cacheKey() string {
