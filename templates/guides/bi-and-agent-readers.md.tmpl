@@ -14,7 +14,7 @@ access, one compute pool, and one usage line.
 This guide publishes the marts through one restricted share and gives each
 consumer its own service account, read-scaling pool, and read-only token.
 
-![A pipeline loads a marts database owned by one writer account. One restricted share publishes it. The share is granted to a separate reader account for dashboards, for notebooks, and for an AI agent. Each reader attaches the share once and its consumer queries on that reader's own read pool with a read-scaling token.](https://raw.githubusercontent.com/motherduckdb/terraform-provider-motherduck/main/docs/assets/bi-and-agent-readers.png)
+![Dashboards, notebooks, and an AI agent each use an independent service account and read pool to query the same restricted share.](https://raw.githubusercontent.com/motherduckdb/terraform-provider-motherduck/main/docs/assets/bi-and-agent-readers.png)
 
 ## What a separate reader gives you
 

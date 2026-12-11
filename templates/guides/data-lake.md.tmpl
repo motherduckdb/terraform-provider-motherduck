@@ -14,7 +14,7 @@ file format. Native MotherDuck storage remains the default for a warehouse.
 This guide creates the scoped S3 secret, the DuckLake database, a schema, and
 one landing table.
 
-![Terraform provisions a scoped S3 secret, a DuckLake database, a schema, and a table in the writer account. A pipeline loads data through the writer's Duckling. The DuckLake catalog stays in MotherDuck and the data files are written to an S3 prefix in your AWS account through the scoped secret.](https://raw.githubusercontent.com/motherduckdb/terraform-provider-motherduck/main/docs/assets/data-lake.png)
+![Terraform configures the DuckLake catalog and storage secret in MotherDuck. The pipeline loads page views and MotherDuck writes files under the permitted S3 prefix.](https://raw.githubusercontent.com/motherduckdb/terraform-provider-motherduck/main/docs/assets/data-lake.png)
 
 To query an existing Iceberg REST catalog instead of creating a lake, register
 it with `database_type = "iceberg"`. See the [database resource](../resources/database.md).

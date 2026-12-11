@@ -7,12 +7,18 @@ description: |-
 
 # State, imports, and lifecycle
 
-See [resource scope](resource-scope.md) for the recommended infrastructure-first
-workflow, experimental content resources, and Flight-run deprecation.
+## Decide who owns the object
 
-Terraform stores desired infrastructure and the provider's observed metadata in
-state. Each remote object should have one resource address and one owner state.
-Managing the same object from two states creates conflicting plans.
+| You want to | Use | Effect |
+| --- | --- | --- |
+| Read an existing database | [Database data source](../data-sources/database.md) | Fails if the database is missing and leaves its lifecycle with the owner |
+| Create an empty database | [Database resource](../resources/database.md) | Terraform can later drop the database and all of its contents |
+| Adopt an existing database | A matching resource and an [import](#imports) | Terraform records the existing object at one state address |
+| Move a resource within the same state | A [moved block](https://developer.hashicorp.com/terraform/language/modules/develop/refactoring) | Preserves the binding when the resource address changes |
+
+Keep one owning state per object. Before moving ownership between tools,
+read [resource scope and migration](resource-scope.md). For a machine-readable
+summary of proposed actions, see [plan review](automation.md).
 
 ## Credentials and state
 
@@ -40,6 +46,30 @@ that resource's reference page. Then run `terraform plan` and reconcile any
 differences before applying. Terraform 1.5 or later also supports declarative
 `import` blocks.
 
+For example, to adopt an existing native database named `analytics`, add
+both blocks to a root configured for its owner.
+
+```hcl
+resource "motherduck_database" "analytics" {
+  name = "analytics"
+
+  lifecycle {
+    prevent_destroy = true
+  }
+}
+
+import {
+  to = motherduck_database.analytics
+  id = "analytics"
+}
+```
+
+Run `terraform plan -out=adopt.tfplan`. Look for one import. Investigate
+any updates or replacements before applying. With an approved plan, run
+`terraform apply adopt.tfplan`, then confirm a second plan is empty. See
+[database import limitations](../resources/database.md) before adopting
+DuckLake or Iceberg databases.
+
 SQL object IDs use dots to separate database, schema, and object components.
 Resource-name validators reject ambiguous dotted components. REST token IDs and
 grant IDs use slash-separated components. Dives, Flights, and Guides use UUIDs.
@@ -65,9 +95,17 @@ pipeline that loads or deploys the application.
 
 ## Destruction and drift
 
-Remote deletion causes refresh to remove missing resources from state, allowing
-Terraform to recreate configured objects. Permission and transport errors must
-produce diagnostics, not masquerade as absence.
+| Proposed change | What happens to the data |
+| --- | --- |
+| Drop a column or rename a key in `columns` | The old column and its values are dropped. A rename adds an empty column |
+| Change a column type, primary key, or existing column order | The table is replaced. Migrate important data first |
+| Change `INT` to `INTEGER` | Equivalent aliases preserve the table |
+| Delete a service account | The account can take its owned databases with it. Review its inventory before removing the resource |
+
+If a managed object disappears, the next plan can propose recreating it.
+Some MotherDuck operations report inaccessible objects as missing. Check
+the SQL identity and permissions before accepting an unexpected create.
+Recreating a table restores its definition without recovering its rows.
 
 For important databases, consider `lifecycle { prevent_destroy = true }`.
 It protects against planned destruction while the resource block remains in

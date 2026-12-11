@@ -23,7 +23,7 @@ membership through MotherDuck's supported organization administration workflow.
 | Databases, schemas, tables/views, shares, secure views, roles/grants, secrets, service accounts, tokens, Duckling configuration, snapshots | Core infrastructure. Consult each resource's lifecycle constraints |
 | Flight definitions and schedules | Prefer CLI/code deployment. Terraform remains available when it is the sole owner |
 | Dive and Guide resources | Experimental, outside the stable provider support commitment |
-| Dive and Flight grants | Access control for objects that either workflow deploys. Availability depends on the service |
+| Dive, Flight, and Guide grants | Access control for objects that either workflow deploys. Availability depends on the service |
 | Flight-run resource | Deprecated. Use CLI/SQL or a deployment pipeline to execute runs |
 | Catalog data sources | Read-only integration with objects managed by either workflow. Availability depends on the service |
 
@@ -63,13 +63,10 @@ Creating a definition and configuring its schedule are distinct from executing i
 
 Dive refresh and import read the mounted resources and API version of the
 current Dive version, so drift in those fields is detected.
-Guide audience management also belongs to the same authoritative owner as its
-content until a separately managed, non-overlapping permissions surface exists.
-The public Guide access functions currently document user/private and
-organization audiences. Role audiences are experimental and not available in
-production MotherDuck yet. They require a session whose `MD_SET_GUIDE_ACCESS`
-accepts `role_names`. Check for that parameter before using `access = "role"` or
-`motherduck_guide_grantees`.
+
+Use [motherduck_guide_grant](../resources/guide_grant.md) to manage access
+independently of Guide content. A Guide's `access` argument controls the
+organization grant. Omit it if a separate grant resource owns that setting.
 
 ## Move existing content out of Terraform
 

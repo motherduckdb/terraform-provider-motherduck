@@ -1,13 +1,25 @@
 # Choose an example
 
-Use a runnable root for a complete Terraform deployment, a module when composing
-your own root, or a reference snippet when looking up one provider surface.
-Terraform 1.5 or later is supported. Ephemeral resources require Terraform 1.10,
-and write-only arguments require Terraform 1.11.
+Start with a **root module** if you want to run Terraform. Copy the whole
+directory, including SQL templates and variable files. A **reference snippet**
+shows one block and often needs an existing account, role, or database.
+
+## First run
+
+| Goal | Directory | What to expect |
+| --- | --- | --- |
+| Check a token | [Identity check](identity-check/README.md) | A plan reads the account and version without creating objects |
+| Create one database | [Provider quickstart](../README.md#create-one-database) | One database and an output with its name |
+| Query sample data | [Orders warehouse](warehouses/simple/README.md) | Five resources, then two completed orders totaling `125.00` after loading the sample |
+
+Use Terraform 1.5+ and inject `MOTHERDUCK_TOKEN` for the intended SQL account.
+An admin token is only needed for roots that also manage REST objects.
+[Check the account and state](../docs/guides/automation.md) before applying.
+
+## Choose a workload
 
 | Goal | Start here | Credentials | Result and next step |
 | --- | --- | --- | --- |
-| Learn the first warehouse | [Simple warehouse](warehouses/simple/README.md) | SQL writer | Five resources and sample revenue, then [dbt](cookbook-pipeline/README.md) |
 | Register an external Iceberg catalog | [Secret lookup and catalog registration](data-sources/motherduck_secret/data-source.tf) | SQL writer with an existing MotherDuck-managed secret | Fail planning if the separately owned secret is absent, then register the catalog |
 | Separate dev and prod | [Warehouse bootstrap](warehouses/bootstrap/README.md) and [layered warehouse](warehouses/layered/README.md) | Admin for identities, matching writer for data | Separate owners/states, then ingestion and modeling |
 | Run dlt and dbt over provisioned infrastructure | [Cookbook pipeline](cookbook-pipeline/README.md) | Existing SQL writer | Repeatable ingest and tested runtime-owned models |
@@ -19,7 +31,15 @@ and write-only arguments require Terraform 1.11.
 | Manage team access | [Access control](access-control/README.md) | SQL role administrator and share owner | Roles, memberships and share grants |
 | Audit access outside state | [Share audit](share-access-audit/README.md) and [role audit](role-access-audit/README.md) | SQL account able to inspect the objects | Read-only differences against explicit policy |
 | Use Pulumi Python | [Pulumi](pulumi/python/README.md) | Existing SQL writer | Database, schema and table through the pinned bridge |
-| Look up one API surface | [Resources](resources), [data sources](data-sources), [provider](provider), [ephemeral resources](ephemeral-resources) | Depends on the surface | Minimal snippets, with schema and prerequisites in the Registry |
+
+## Look up a block
+
+- [Resources](resources) create or adopt objects. [Guide grants](resources/motherduck_guide_grant/resource.tf) show how to share a Guide with one role.
+- [Data sources](data-sources) look up existing objects. [Guide grantees](data-sources/motherduck_guide_grantees/data-source.tf) check for organization-wide access.
+- [Ephemeral resources](ephemeral-resources) issue temporary credentials without persisting the result in state. Use Terraform 1.10+.
+- [Write-only secret arguments](resources/motherduck_secret/write_only/main.tf) require Terraform 1.11+.
+
+## Run and retire a deployment
 
 Install the provider with `terraform init` from the Terraform Registry. A
 filesystem mirror is optional for offline installation. Copy every file in a
@@ -32,8 +52,8 @@ service-account resource does not switch the provider's SQL identity. Keep
 bootstrap state protected and transfer credentials through a secret manager.
 Do not give runtime applications access to the full Terraform state.
 
-Each workflow describes its build, plan, apply, no-op check and teardown. Use
-unique disposable names for learning. Remove data and consumers before their
+Use unique disposable names for learning. Review the saved plan before apply.
+Run a second plan with the same variables and expect no changes. Remove data and consumers before their
 owner account. A production offboarding decision is not the same as removing a
 tenant key from configuration.
 

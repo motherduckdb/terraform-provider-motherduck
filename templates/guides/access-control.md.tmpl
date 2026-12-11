@@ -177,6 +177,11 @@ managed grants but does not revoke grants Terraform does not own.
   [motherduck_dive_grantees](../data-sources/dive_grantees.md) and
   [motherduck_flight_grantees](../data-sources/flight_grantees.md). A Dive grant
   does not grant access to the data the Dive queries.
+- Share a Guide with a user, a role, or the organization using
+  [motherduck_guide_grant](../resources/guide_grant.md). The Guide can become
+  context for the reader's agents. Check direct grants with
+  [motherduck_guide_grantees](../data-sources/guide_grantees.md). A Guide's
+  `access = "user"` setting still allows individual user and role grants.
 - This provider does not manage SSO, provisioning through an identity provider,
   membership of people in an organization, billing, or PrivateLink.
 - When the identity provider is the organization's source of truth for user role

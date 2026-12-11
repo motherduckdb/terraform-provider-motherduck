@@ -1,48 +1,64 @@
-# Simple orders warehouse
+# Build an orders warehouse
 
-A small warehouse owned by one environment writer:
-`raw.orders` → `analytics.daily_revenue`, inside one database.
+Create a database, two schemas, an orders table, and a view. Load the sample
+orders yourself and check that the view counts two completed orders worth
+`125.00`. Terraform manages the definitions. Your pipeline manages the rows.
 
-This is a schema/layout example, not a BI security boundary. Raw and analytics
-schemas share database ownership. The BI read-scaling token belongs to the
-writer and can read both schemas. For curated-only access, use the
-[separate-reader alternative](../README.md#alternative-separate-readers-with-curated-shares).
+## 1. Plan five resources
 
-## Apply
-
-For a first run, inject your own read-write token as `MOTHERDUCK_TOKEN`, as the
-[getting started guide](../../../docs/guides/getting-started.md) does. For a
-shared environment, follow [bootstrap and identity selection](../README.md)
-first and inject the dev writer token. In this root, choose `name_prefix` (default `example_dwh`) and
-`environment` (default `dev`).
+Use Terraform 1.5+ and [check the writer identity](../../identity-check/README.md).
+Inject that account's read-write token as `MOTHERDUCK_TOKEN`. No admin
+credential is needed. Use a disposable account where the default database
+`example_dwh_dev_simple` does not already exist. Work from this directory
+and keep the SQL templates next to `main.tf`.
 
 ```shell
 terraform init
+terraform fmt -check
+terraform validate
 terraform plan -var-file=dev.tfvars -out=warehouse.tfplan
-terraform apply warehouse.tfplan
-terraform plan -var-file=dev.tfvars -detailed-exitcode
 ```
 
-The final command should return 0, with no changes. There are five managed
-resources: one database, two schemas, one table, and one view.
+Check for **5 to add, 0 to change, 0 to destroy**. The prefix and environment
+in `dev.tfvars` determine the name. The token determines ownership.
 
-## Load a disposable demo
+## 2. Create and load the warehouse
 
-After apply, obtain `terraform output -raw demo_sql`. Run that SQL with the
-same writer identity only in an empty disposable warehouse. It inserts three
-orders. The revenue view returns one row for 2026-01-01, with two completed
-orders and revenue 125.00. Running seed SQL twice duplicates input rows.
-The view assumes one row per order_id and a single currency.
+```shell
+terraform apply warehouse.tfplan
+terraform output -raw revenue_relation
+terraform output -raw demo_sql
+```
 
-`model_manifest.yml` describes dependencies. Terraform manages the view from
-`daily_revenue.sql.tftpl`. Types use DATE and DECIMAL instead of string dates or
-floating-point money. The provider's column map expresses types, not key or
-NOT NULL constraints: enforce source uniqueness and required values at ingestion.
+The relation should be `example_dwh_dev_simple.analytics.daily_revenue`.
+The last command prints SQL. Run it in the MotherDuck SQL editor or a client
+connected as the same writer. Use only the empty tutorial database.
+The insert checks that the orders table is empty, so a second run skips the
+insert. Keep a single writer during this exercise.
 
-Outputs: `database_name`, `revenue_relation`, and `demo_sql`.
-For prod, use a separate root/state and prod writer token with `prod.tfvars`.
-See the [lifecycle cautions](../README.md) before schema changes or destruction.
+| order_date | order_count | revenue |
+| --- | ---: | ---: |
+| 2026-01-01 | 2 | 125.00 |
 
-After apply, use the matching environment's BI token to query `revenue_relation`
-directly. No share attachment is required. Allow for read-replica synchronization
-after loading data and verify BI writes fail.
+The [view](daily_revenue.sql.tftpl) sums `100.00` and `25.00`. It excludes the
+cancelled order. It assumes one currency and one row per order ID. See the
+[model manifest](model_manifest.yml) for dependencies.
+
+## 3. Check and clean up
+
+```shell
+terraform plan -var-file=dev.tfvars -detailed-exitcode
+terraform plan -destroy -var-file=dev.tfvars -out=destroy.tfplan
+```
+
+The first command should exit with code `0` because inserting rows leaves
+the schema unchanged. Review the destroy plan separately. Only when it
+lists the five tutorial resources and you can discard their contents,
+run `terraform apply destroy.tfplan`.
+
+## Use the pattern with real data
+
+For production, use a [separate writer and state](../README.md) with
+`prod.tfvars` and skip the sample load. A read-scaling token on the writer
+can read both schemas. For access limited to curated data, use a
+[separate reader and share](../README.md#alternative-separate-readers-with-curated-shares).

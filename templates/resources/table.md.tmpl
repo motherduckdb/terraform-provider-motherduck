@@ -10,18 +10,21 @@ description: |-
 Manage a table's column definitions while a pipeline manages its rows. Use this
 for stable landing or serving tables whose schema belongs in Terraform.
 
-## Usage and lifecycle
+## Review the plan before applying
 
-Adding or dropping a column updates the table in place. The rows in
-the other columns are kept. Dropping a column deletes the data in that column,
-and renaming a key in `columns` drops the old column and adds an empty one.
+| Change | Terraform action | Data impact |
+| --- | --- | --- |
+| Add a column at the end | Update | Existing rows remain |
+| Drop a column | Update | Values in that column are deleted |
+| Rename a column key | Drop the old column and add a column | Values do not move to the new name |
+| Change only the case of a column name | Replace | The table and its rows are removed |
+| Change an existing type, primary key, or existing column order | Replace | The table and its rows are removed |
+| Use an equivalent type alias such as `INT` for `INTEGER` | Update state | No table replacement |
 
-**These changes replace the table and its data:** a different type for an
-existing column, a different `primary_key`, a different order of existing
-columns in `column_order`, and a column name that changes only in letter case.
-Use a reviewed data migration for important tables, or transfer schema
-ownership to your modeling tool. Do not let Terraform and dbt manage the same
-table definition.
+For a rename that must preserve values, plan a data migration before changing
+the configuration. Give one tool ownership of the table definition.
+
+## Order and constraints
 
 `columns` is a map from column name to DuckDB type, so it does not carry an
 order. Three optional arguments describe the rest of the table:

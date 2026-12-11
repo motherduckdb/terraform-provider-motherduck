@@ -1,195 +1,101 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="500" viewBox="0 0 1440 500" role="img" aria-labelledby="title desc">
-<title id="title">MotherDuck infrastructure with Terraform</title><desc id="desc">An admin root and a writer root provision accounts, compute, databases, shares, and grants. A pipeline loads data through the writer&#x27;s Duckling. A restricted share is granted to a separate reader account, attached once, and queried through that reader&#x27;s read pool by BI and applications.</desc>
-<rect width="1440" height="500" fill="#F8F8F7"/>
-<rect x="262" y="24" width="1000" height="452" rx="8" fill="#FFFFFF" stroke="#C5BBB1"/>
-<g transform="translate(288 42) scale(1.52)">
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="439" viewBox="0 0 1000 439" role="img" aria-labelledby="title description">
+<title id="title">From Terraform to a shared warehouse</title>
+<desc id="description">Terraform provisions a writer database and a reader account. A pipeline loads the database. The reader attaches a restricted share and queries it on its own compute.</desc>
+<rect width="100%" height="100%" fill="#F4EFEA"/>
+<g transform="translate(31 23) scale(1.44)"><svg width="25" height="25" viewBox="0 0 25 25" fill="none" xmlns="http://www.w3.org/2000/svg">
 <path d="M1.22059 15.1467C1.22059 15.1467 8.01485 19.8856 8.42868 20.1226C8.82772 20.3586 9.41175 20.4144 9.92426 20.2199C10.4373 20.0253 10.822 19.5805 10.9359 19.1357C11.0642 18.6909 12.617 10.6847 12.617 10.6847C12.6313 10.5736 12.6737 10.2542 12.5026 9.94812C12.2604 9.53144 11.7193 9.30927 11.2349 9.44753C10.9684 9.52492 10.7401 9.69835 10.5941 9.9343C10.5083 10.0869 10.3519 10.3376 10.0668 10.5598C9.85323 10.7267 9.63964 10.8239 9.54 10.8654C8.67087 11.2134 7.7021 10.9212 7.14668 10.2265C6.80484 9.79556 6.19221 9.62869 5.65061 9.83704C5.39458 9.93693 5.17744 10.1165 5.03124 10.3492C4.88505 10.5819 4.81755 10.8555 4.8387 11.1295C4.93882 11.9915 4.44013 12.853 3.5567 13.2006C3.10486 13.3735 2.60777 13.3883 2.14645 13.2425C2.04633 13.2144 1.69067 13.1314 1.33453 13.3259C0.893055 13.5481 0.665165 14.0764 0.77911 14.5488C0.864449 14.8683 1.12094 15.0771 1.22059 15.1467Z" fill="#FF9538"/>
 <path d="M12.5454 4.76395C12.5454 4.76395 14.9673 12.5751 15.138 12.9923C15.3092 13.4233 15.7363 13.8123 16.2632 13.9649C16.7905 14.1179 17.3745 13.993 17.7449 13.7151C18.1154 13.4371 24.369 8.03022 24.369 8.03022C24.563 7.86085 24.6937 7.63051 24.7394 7.37706C24.8109 6.90459 24.5115 6.404 24.0558 6.22331C23.7937 6.12714 23.5059 6.12714 23.2438 6.22331C23.087 6.29291 22.8019 6.39017 22.4458 6.404C22.1611 6.4183 21.9475 6.36252 21.8336 6.33439C20.9359 6.0841 20.3375 5.27838 20.3375 4.40257C20.3288 4.12912 20.2329 3.86562 20.0637 3.65058C19.8946 3.43554 19.6611 3.28023 19.3974 3.20734C18.8276 3.0543 18.2436 3.29077 17.9447 3.74942C17.4741 4.49983 16.5483 4.87504 15.6367 4.62474C15.1523 4.486 14.7533 4.19423 14.4973 3.81902C14.4257 3.73511 14.1979 3.45716 13.7993 3.38803C13.3149 3.3046 12.7876 3.58255 12.5883 4.01354C12.4315 4.34727 12.5168 4.65239 12.5454 4.76395Z" fill="#FF9538"/>
-</g>
-<text x="338" y="72" fill="#383838" font-family="Inter, Arial, sans-serif" font-size="28" font-weight="600">MotherDuck</text>
-<polyline points="940.3125,67.0 946.3125,67.0" fill="none" stroke="#6B46A3" stroke-width="2"/>
-<polyline points="952.3125,67.0 958.3125,67.0" fill="none" stroke="#6B46A3" stroke-width="2"/>
-<polyline points="964.3125,67.0 970.3125,67.0" fill="none" stroke="#6B46A3" stroke-width="2"/>
-<text x="982.3125" y="71" fill="#60428C" font-family="Inter, Arial, sans-serif" font-size="13" font-weight="400">Terraform provisions</text>
-<polyline points="1135.890625,67 1169.890625,67" fill="none" stroke="#383838" stroke-width="2"/>
-<polygon points="1169.890625,67 1161.890625,62 1161.890625,72" fill="#383838"/>
-<text x="1177.890625" y="71" fill="#666666" font-family="Inter, Arial, sans-serif" font-size="13" font-weight="400">Data flow</text>
-<polyline points="288,95 1236,95" fill="none" stroke="#E1D6CB" stroke-width="1"/>
-<rect x="55" y="57" width="150" height="86" rx="4" fill="#E9E2F7" stroke="#6B46A3"/>
-<rect x="46" y="48" width="150" height="86" rx="4" fill="#FFFFFF" stroke="#6B46A3"/>
-<rect x="46" y="48" width="150" height="23" rx="4" fill="#E9E2F7" stroke="#6B46A3"/>
-<text x="56" y="64" fill="#60428C" font-family="Inter, Arial, sans-serif" font-size="12" font-weight="400">admin.tf + writer.tf</text>
-<text x="102.421875" y="110" fill="#60428C" font-family="Inter, Arial, sans-serif" font-size="32" font-weight="600">{ }</text>
-<text x="82.58203125" y="178" fill="#383838" font-family="Inter, Arial, sans-serif" font-size="18" font-weight="600">Terraform</text>
-<text x="51.61328125" y="200" fill="#666666" font-family="Inter, Arial, sans-serif" font-size="14" font-weight="400">admin and writer roots</text>
-<polyline points="205.0,128.0 211.0,128.0" fill="none" stroke="#6B46A3" stroke-width="2"/>
-<polyline points="217.0,128.0 223.0,128.0" fill="none" stroke="#6B46A3" stroke-width="2"/>
-<polyline points="229.0,128.0 235.0,128.0" fill="none" stroke="#6B46A3" stroke-width="2"/>
-<polyline points="241.0,128.0 247.0,128.0" fill="none" stroke="#6B46A3" stroke-width="2"/>
-<polyline points="253.0,128.0 259.0,128.0" fill="none" stroke="#6B46A3" stroke-width="2"/>
-<polyline points="265.0,128.0 271.0,128.0" fill="none" stroke="#6B46A3" stroke-width="2"/>
-<polyline points="277.0,128.0 283.0,128.0" fill="none" stroke="#6B46A3" stroke-width="2"/>
-<polyline points="289.0,128.0 295.0,128.0" fill="none" stroke="#6B46A3" stroke-width="2"/>
-<polyline points="301.0,128.0 307.0,128.0" fill="none" stroke="#6B46A3" stroke-width="2"/>
-<polyline points="313.0,128.0 319.0,128.0" fill="none" stroke="#6B46A3" stroke-width="2"/>
-<polyline points="325.0,128.0 331.0,128.0" fill="none" stroke="#6B46A3" stroke-width="2"/>
-<polyline points="337.0,128.0 343.0,128.0" fill="none" stroke="#6B46A3" stroke-width="2"/>
-<polyline points="349.0,128.0 355.0,128.0" fill="none" stroke="#6B46A3" stroke-width="2"/>
-<polyline points="361.0,128.0 367.0,128.0" fill="none" stroke="#6B46A3" stroke-width="2"/>
-<polyline points="373.0,128.0 379.0,128.0" fill="none" stroke="#6B46A3" stroke-width="2"/>
-<polyline points="385.0,128.0 391.0,128.0" fill="none" stroke="#6B46A3" stroke-width="2"/>
-<polyline points="397.0,128.0 403.0,128.0" fill="none" stroke="#6B46A3" stroke-width="2"/>
-<polyline points="409.0,128.0 415.0,128.0" fill="none" stroke="#6B46A3" stroke-width="2"/>
-<polyline points="421.0,128.0 427.0,128.0" fill="none" stroke="#6B46A3" stroke-width="2"/>
-<polyline points="433.0,128.0 439.0,128.0" fill="none" stroke="#6B46A3" stroke-width="2"/>
-<polyline points="445.0,128.0 451.0,128.0" fill="none" stroke="#6B46A3" stroke-width="2"/>
-<polyline points="457.0,128.0 463.0,128.0" fill="none" stroke="#6B46A3" stroke-width="2"/>
-<polyline points="469.0,128.0 475.0,128.0" fill="none" stroke="#6B46A3" stroke-width="2"/>
-<polyline points="481.0,128.0 487.0,128.0" fill="none" stroke="#6B46A3" stroke-width="2"/>
-<polyline points="493.0,128.0 499.0,128.0" fill="none" stroke="#6B46A3" stroke-width="2"/>
-<polyline points="505.0,128.0 511.0,128.0" fill="none" stroke="#6B46A3" stroke-width="2"/>
-<polyline points="517.0,128.0 523.0,128.0" fill="none" stroke="#6B46A3" stroke-width="2"/>
-<polyline points="529.0,128.0 535.0,128.0" fill="none" stroke="#6B46A3" stroke-width="2"/>
-<polyline points="541.0,128.0 547.0,128.0" fill="none" stroke="#6B46A3" stroke-width="2"/>
-<polyline points="553.0,128.0 559.0,128.0" fill="none" stroke="#6B46A3" stroke-width="2"/>
-<polyline points="565.0,128.0 571.0,128.0" fill="none" stroke="#6B46A3" stroke-width="2"/>
-<polyline points="577.0,128.0 583.0,128.0" fill="none" stroke="#6B46A3" stroke-width="2"/>
-<polyline points="589.0,128.0 595.0,128.0" fill="none" stroke="#6B46A3" stroke-width="2"/>
-<polyline points="601.0,128.0 607.0,128.0" fill="none" stroke="#6B46A3" stroke-width="2"/>
-<polyline points="613.0,128.0 619.0,128.0" fill="none" stroke="#6B46A3" stroke-width="2"/>
-<polyline points="625.0,128.0 631.0,128.0" fill="none" stroke="#6B46A3" stroke-width="2"/>
-<polyline points="637.0,128.0 643.0,128.0" fill="none" stroke="#6B46A3" stroke-width="2"/>
-<polyline points="649.0,128.0 655.0,128.0" fill="none" stroke="#6B46A3" stroke-width="2"/>
-<polyline points="661.0,128.0 667.0,128.0" fill="none" stroke="#6B46A3" stroke-width="2"/>
-<polyline points="673.0,128.0 679.0,128.0" fill="none" stroke="#6B46A3" stroke-width="2"/>
-<polyline points="685.0,128.0 691.0,128.0" fill="none" stroke="#6B46A3" stroke-width="2"/>
-<polyline points="697.0,128.0 703.0,128.0" fill="none" stroke="#6B46A3" stroke-width="2"/>
-<polyline points="709.0,128.0 715.0,128.0" fill="none" stroke="#6B46A3" stroke-width="2"/>
-<polyline points="721.0,128.0 727.0,128.0" fill="none" stroke="#6B46A3" stroke-width="2"/>
-<polyline points="733.0,128.0 739.0,128.0" fill="none" stroke="#6B46A3" stroke-width="2"/>
-<polyline points="745.0,128.0 751.0,128.0" fill="none" stroke="#6B46A3" stroke-width="2"/>
-<polyline points="757.0,128.0 763.0,128.0" fill="none" stroke="#6B46A3" stroke-width="2"/>
-<polyline points="769.0,128.0 775.0,128.0" fill="none" stroke="#6B46A3" stroke-width="2"/>
-<polyline points="781.0,128.0 787.0,128.0" fill="none" stroke="#6B46A3" stroke-width="2"/>
-<polyline points="793.0,128.0 799.0,128.0" fill="none" stroke="#6B46A3" stroke-width="2"/>
-<polyline points="805.0,128.0 811.0,128.0" fill="none" stroke="#6B46A3" stroke-width="2"/>
-<polyline points="817.0,128.0 823.0,128.0" fill="none" stroke="#6B46A3" stroke-width="2"/>
-<polyline points="829.0,128.0 835.0,128.0" fill="none" stroke="#6B46A3" stroke-width="2"/>
-<polyline points="841.0,128.0 847.0,128.0" fill="none" stroke="#6B46A3" stroke-width="2"/>
-<polyline points="853.0,128.0 859.0,128.0" fill="none" stroke="#6B46A3" stroke-width="2"/>
-<polyline points="865.0,128.0 871.0,128.0" fill="none" stroke="#6B46A3" stroke-width="2"/>
-<polyline points="877.0,128.0 883.0,128.0" fill="none" stroke="#6B46A3" stroke-width="2"/>
-<polyline points="889.0,128.0 895.0,128.0" fill="none" stroke="#6B46A3" stroke-width="2"/>
-<polyline points="901.0,128.0 907.0,128.0" fill="none" stroke="#6B46A3" stroke-width="2"/>
-<polyline points="913.0,128.0 919.0,128.0" fill="none" stroke="#6B46A3" stroke-width="2"/>
-<polyline points="925.0,128.0 931.0,128.0" fill="none" stroke="#6B46A3" stroke-width="2"/>
-<polyline points="937.0,128.0 943.0,128.0" fill="none" stroke="#6B46A3" stroke-width="2"/>
-<polyline points="949.0,128.0 955.0,128.0" fill="none" stroke="#6B46A3" stroke-width="2"/>
-<polyline points="961.0,128.0 967.0,128.0" fill="none" stroke="#6B46A3" stroke-width="2"/>
-<polyline points="973.0,128.0 979.0,128.0" fill="none" stroke="#6B46A3" stroke-width="2"/>
-<polyline points="985.0,128.0 991.0,128.0" fill="none" stroke="#6B46A3" stroke-width="2"/>
-<polyline points="997.0,128.0 1003.0,128.0" fill="none" stroke="#6B46A3" stroke-width="2"/>
-<polyline points="1009.0,128.0 1015.0,128.0" fill="none" stroke="#6B46A3" stroke-width="2"/>
-<polyline points="1021.0,128.0 1027.0,128.0" fill="none" stroke="#6B46A3" stroke-width="2"/>
-<polyline points="1033.0,128.0 1039.0,128.0" fill="none" stroke="#6B46A3" stroke-width="2"/>
-<polyline points="1045.0,128.0 1051.0,128.0" fill="none" stroke="#6B46A3" stroke-width="2"/>
-<polyline points="1057.0,128.0 1063.0,128.0" fill="none" stroke="#6B46A3" stroke-width="2"/>
-<polyline points="1069.0,128.0 1075.0,128.0" fill="none" stroke="#6B46A3" stroke-width="2"/>
-<polyline points="1081.0,128.0 1087.0,128.0" fill="none" stroke="#6B46A3" stroke-width="2"/>
-<polyline points="1093.0,128.0 1099.0,128.0" fill="none" stroke="#6B46A3" stroke-width="2"/>
-<polyline points="1105.0,128.0 1111.0,128.0" fill="none" stroke="#6B46A3" stroke-width="2"/>
-<polyline points="1117.0,128.0 1123.0,128.0" fill="none" stroke="#6B46A3" stroke-width="2"/>
-<polyline points="586.0,128.0 586.0,134.0" fill="none" stroke="#6B46A3" stroke-width="2"/>
-<polyline points="586.0,140.0 586.0,146.0" fill="none" stroke="#6B46A3" stroke-width="2"/>
-<polyline points="586.0,152.0 586.0,158.0" fill="none" stroke="#6B46A3" stroke-width="2"/>
-<polyline points="586,162 586,184" fill="none" stroke="#6B46A3" stroke-width="2"/>
-<polygon points="586,184 581,176 591,176" fill="#6B46A3"/>
-<polyline points="1128.0,128.0 1128.0,134.0" fill="none" stroke="#6B46A3" stroke-width="2"/>
-<polyline points="1128.0,140.0 1128.0,146.0" fill="none" stroke="#6B46A3" stroke-width="2"/>
-<polyline points="1128.0,152.0 1128.0,158.0" fill="none" stroke="#6B46A3" stroke-width="2"/>
-<polyline points="1128,162 1128,184" fill="none" stroke="#6B46A3" stroke-width="2"/>
-<polygon points="1128,184 1123,176 1133,176" fill="#6B46A3"/>
-<rect x="293.40234375" y="112" width="293.1953125" height="21" rx="3" fill="#FFFFFF" stroke="none"/>
-<text x="298.40234375" y="127" fill="#60428C" font-family="Inter, Arial, sans-serif" font-size="13" font-weight="400">accounts, compute, databases, shares, grants</text>
-<rect x="288" y="184" width="612" height="262" rx="5" fill="#F4EFEA" stroke="#C5BBB1"/>
-<ellipse cx="314.5" cy="209.5" rx="6.5" ry="6.5" fill="#383838" stroke="#383838"/>
-<polyline points="304,228 304,224 310,220 319,220 325,224 325,228" fill="none" stroke="#383838" stroke-width="2"/>
-<text x="336" y="224" fill="#383838" font-family="Inter, Arial, sans-serif" font-size="20" font-weight="600">Writer account</text>
-<text x="491.2734375" y="222" fill="#666666" font-family="Inter, Arial, sans-serif" font-size="14" font-weight="400">owns the data</text>
-<rect x="954" y="184" width="282" height="262" rx="5" fill="#F0F8FD" stroke="#AACADD"/>
-<ellipse cx="980.5" cy="209.5" rx="6.5" ry="6.5" fill="#383838" stroke="#383838"/>
-<polyline points="970,228 970,224 976,220 985,220 991,224 991,228" fill="none" stroke="#383838" stroke-width="2"/>
-<text x="1002" y="224" fill="#383838" font-family="Inter, Arial, sans-serif" font-size="20" font-weight="600">Reader account</text>
-<text x="1166.1015625" y="222" fill="#666666" font-family="Inter, Arial, sans-serif" font-size="14" font-weight="400">read only</text>
-<rect x="60" y="316" width="132" height="60" rx="4" fill="#FFFFFF" stroke="#383838"/>
-<polyline points="81,346 172,346" fill="none" stroke="#068475" stroke-width="2"/>
-<rect x="77" y="336" width="20" height="20" rx="3" fill="#FFFFFF" stroke="#068475"/>
-<rect x="118" y="336" width="20" height="20" rx="3" fill="#D0EEE8" stroke="#068475"/>
-<rect x="159" y="336" width="20" height="20" rx="3" fill="#50C7B7" stroke="#068475"/>
-<text x="91.36328125" y="416" fill="#383838" font-family="Inter, Arial, sans-serif" font-size="18" font-weight="600">Pipeline</text>
-<polyline points="358.0,302 358.0,308" fill="none" stroke="#5E9C91" stroke-width="1"/>
-<polyline points="358.0,388 358.0,394" fill="none" stroke="#5E9C91" stroke-width="1"/>
-<polyline points="324,328.0 330,328.0" fill="none" stroke="#5E9C91" stroke-width="1"/>
-<polyline points="442,328.0 448,328.0" fill="none" stroke="#5E9C91" stroke-width="1"/>
-<polyline points="386.0,302 386.0,308" fill="none" stroke="#5E9C91" stroke-width="1"/>
-<polyline points="386.0,388 386.0,394" fill="none" stroke="#5E9C91" stroke-width="1"/>
-<polyline points="324,348.0 330,348.0" fill="none" stroke="#5E9C91" stroke-width="1"/>
-<polyline points="442,348.0 448,348.0" fill="none" stroke="#5E9C91" stroke-width="1"/>
-<polyline points="414.0,302 414.0,308" fill="none" stroke="#5E9C91" stroke-width="1"/>
-<polyline points="414.0,388 414.0,394" fill="none" stroke="#5E9C91" stroke-width="1"/>
-<polyline points="324,368.0 330,368.0" fill="none" stroke="#5E9C91" stroke-width="1"/>
-<polyline points="442,368.0 448,368.0" fill="none" stroke="#5E9C91" stroke-width="1"/>
-<rect x="330" y="308" width="112" height="80" rx="6" fill="#D0EEE8" stroke="#5E9C91"/>
-<rect x="361.36" y="328.8" width="49.28" height="38.4" rx="3" fill="#A4D7C9" stroke="#5E9C91"/>
-<text x="327.0" y="416" fill="#383838" font-family="Inter, Arial, sans-serif" font-size="18" font-weight="600">R/W Duckling</text>
-<ellipse cx="606.0" cy="384.0" rx="66.0" ry="13.0" fill="#FAF175" stroke="#383838"/>
-<rect x="540" y="310" width="132" height="74" rx="0" fill="#FAF175" stroke="#FAF175"/>
-<polyline points="540,310 540,384" fill="none" stroke="#383838" stroke-width="1"/>
-<polyline points="672,310 672,384" fill="none" stroke="#383838" stroke-width="1"/>
-<ellipse cx="606.0" cy="310.0" rx="66.0" ry="13.0" fill="#FFF9BF" stroke="#383838"/>
-<polyline points="559,342 653,342" fill="none" stroke="#B8A65C" stroke-width="1"/>
-<polyline points="559,361 653,361" fill="none" stroke="#B8A65C" stroke-width="1"/>
-<text x="564.8046875" y="416" fill="#383838" font-family="Inter, Arial, sans-serif" font-size="18" font-weight="600">Database</text>
-<rect x="764" y="318" width="108" height="58" rx="4" fill="#CEEBFF" stroke="#383838"/>
-<polyline points="792,347 846,335" fill="none" stroke="#383838" stroke-width="1"/>
-<polyline points="792,347 846,359" fill="none" stroke="#383838" stroke-width="1"/>
-<ellipse cx="789.0" cy="347.0" rx="7.0" ry="7.0" fill="#FFFFFF" stroke="#383838"/>
-<ellipse cx="847.0" cy="335.0" rx="7.0" ry="7.0" fill="#FFFFFF" stroke="#383838"/>
-<ellipse cx="847.0" cy="359.0" rx="7.0" ry="7.0" fill="#FFFFFF" stroke="#383838"/>
-<text x="746.921875" y="416" fill="#383838" font-family="Inter, Arial, sans-serif" font-size="18" font-weight="600">Restricted share</text>
-<rect x="1044" y="294" width="96" height="66" rx="6" fill="#CEEBFF" stroke="#6E9FBF"/>
-<rect x="1032" y="306" width="96" height="66" rx="6" fill="#CEEBFF" stroke="#6E9FBF"/>
-<rect x="1020" y="318" width="96" height="66" rx="6" fill="#CEEBFF" stroke="#6E9FBF"/>
-<rect x="1046.88" y="335.16" width="42.24" height="31.68" rx="3" fill="#97D4FF" stroke="#6E9FBF"/>
-<text x="1051.84375" y="416" fill="#383838" font-family="Inter, Arial, sans-serif" font-size="18" font-weight="600">Read pool</text>
-<rect x="1300" y="305" width="108" height="82" rx="4" fill="#FFFFFF" stroke="#383838"/>
-<polyline points="1300,323 1408,323" fill="none" stroke="#383838" stroke-width="1"/>
-<ellipse cx="1311.5" cy="313.5" rx="1.5" ry="1.5" fill="#383838" stroke="#383838"/>
-<ellipse cx="1320.5" cy="313.5" rx="1.5" ry="1.5" fill="#383838" stroke="#383838"/>
-<ellipse cx="1329.5" cy="313.5" rx="1.5" ry="1.5" fill="#383838" stroke="#383838"/>
-<rect x="1318" y="357" width="11" height="19" rx="2" fill="#97D4FF" stroke="#97D4FF"/>
-<rect x="1338" y="340" width="11" height="36" rx="2" fill="#97D4FF" stroke="#97D4FF"/>
-<rect x="1358" y="349" width="11" height="27" rx="2" fill="#97D4FF" stroke="#97D4FF"/>
-<rect x="1378" y="332" width="11" height="44" rx="2" fill="#97D4FF" stroke="#97D4FF"/>
-<text x="1313.72265625" y="416" fill="#383838" font-family="Inter, Arial, sans-serif" font-size="18" font-weight="600">BI &amp; apps</text>
-<polyline points="194,346 318,346" fill="none" stroke="#383838" stroke-width="2"/>
-<polygon points="318,346 310,341 310,351" fill="#383838"/>
-<rect x="234.40625" y="318" width="43.1875" height="21" rx="3" fill="#F8F8F7" stroke="none"/>
-<text x="239.40625" y="333" fill="#666666" font-family="Inter, Arial, sans-serif" font-size="13" font-weight="400">loads</text>
-<polyline points="451,346 530,346" fill="none" stroke="#383838" stroke-width="2"/>
-<polygon points="530,346 522,341 522,351" fill="#383838"/>
-<rect x="466.77734375" y="318" width="47.4453125" height="21" rx="3" fill="#F4EFEA" stroke="none"/>
-<text x="471.77734375" y="333" fill="#666666" font-family="Inter, Arial, sans-serif" font-size="13" font-weight="400">writes</text>
-<polyline points="675,346 756,346" fill="none" stroke="#383838" stroke-width="2"/>
-<polygon points="756,346 748,341 748,351" fill="#383838"/>
-<rect x="681.0546875" y="318" width="68.890625" height="21" rx="3" fill="#F4EFEA" stroke="none"/>
-<text x="686.0546875" y="333" fill="#666666" font-family="Inter, Arial, sans-serif" font-size="13" font-weight="400">publishes</text>
-<polyline points="876,346 1004,346" fill="none" stroke="#383838" stroke-width="2"/>
-<polygon points="1004,346 996,341 996,351" fill="#383838"/>
-<rect x="892.01953125" y="318" width="95.9609375" height="21" rx="3" fill="#F8F8F7" stroke="none"/>
-<text x="897.01953125" y="333" fill="#666666" font-family="Inter, Arial, sans-serif" font-size="13" font-weight="400">grant + attach</text>
-<polyline points="1292,346 1154,346" fill="none" stroke="#383838" stroke-width="2"/>
-<polygon points="1154,346 1162,341 1162,351" fill="#383838"/>
-<rect x="1195.046875" y="318" width="55.90625" height="21" rx="3" fill="#F8F8F7" stroke="none"/>
-<text x="1200.046875" y="333" fill="#666666" font-family="Inter, Arial, sans-serif" font-size="13" font-weight="400">queries</text>
+</svg></g>
+<text x="80" y="52" text-anchor="start" font-family="Inter, Arial, DejaVu Sans, sans-serif" font-size="30" font-weight="700" fill="#383838">From Terraform to a shared warehouse</text>
+<path d="M32 376 H968" stroke="#CDC6BF" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round" fill="none"/>
+<path d="M32 408 H72" stroke="#674399" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" fill="none" stroke-dasharray="7 7"/>
+<path d="M80 408 l-10 -6 v12 Z" stroke="#674399" stroke-width="1" stroke-linejoin="round" stroke-linecap="round" fill="#674399"/>
+<text x="92" y="414" text-anchor="start" font-family="Inter, Arial, DejaVu Sans, sans-serif" font-size="17" font-weight="400" fill="#595854">Terraform provisioning</text>
+<path d="M331 408 H371" stroke="#383838" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" fill="none"/>
+<path d="M379 408 l-10 -6 v12 Z" stroke="#383838" stroke-width="1" stroke-linejoin="round" stroke-linecap="round" fill="#383838"/>
+<text x="391" y="414" text-anchor="start" font-family="Inter, Arial, DejaVu Sans, sans-serif" font-size="17" font-weight="400" fill="#595854">Data flow</text>
+<path d="M560 408 H600" stroke="#175F87" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" fill="none"/>
+<path d="M608 408 l-10 -6 v12 Z" stroke="#175F87" stroke-width="1" stroke-linejoin="round" stroke-linecap="round" fill="#175F87"/>
+<text x="620" y="414" text-anchor="start" font-family="Inter, Arial, DejaVu Sans, sans-serif" font-size="17" font-weight="400" fill="#595854">Read access</text>
+<g transform="translate(731 13) scale(0.49530956848030017)"><svg width="533" height="344" viewBox="0 0 533 344" fill="none" xmlns="http://www.w3.org/2000/svg">
+<path d="M416.058 244.432C420.38 244.228 424.375 245.788 427.333 248.473C430.019 245.521 433.846 243.591 438.168 243.387C446.771 242.98 454.08 249.565 454.493 258.095C454.649 261.33 453.791 264.38 452.197 266.942C454.031 269.342 455.18 272.298 455.336 275.532C455.749 284.062 449.109 291.307 440.506 291.714C436.184 291.918 432.189 290.358 429.23 287.673C426.544 290.625 422.718 292.555 418.396 292.76C409.792 293.166 402.484 286.581 402.071 278.051C401.914 274.817 402.772 271.766 404.367 269.204C402.532 266.804 401.384 263.849 401.227 260.614C400.815 252.084 407.454 244.839 416.058 244.432Z" fill="#6FC2FF" stroke="#383838" stroke-width="2"/>
+<rect x="368.613" y="115" width="108" height="75.4478" rx="9" stroke="#383838" stroke-width="2"/>
+<circle cx="381.113" cy="127.5" r="1.5" fill="#383838"/>
+<circle cx="389.113" cy="127.5" r="1.5" fill="#383838"/>
+<circle cx="397.113" cy="127.5" r="1.5" fill="#383838"/>
+<path d="M444.613 148.447H382.613" stroke="#383838" stroke-width="2"/>
+<path d="M424.613 159.447H382.613" stroke="#383838" stroke-width="2"/>
+<path d="M462.613 159.447H430.613" stroke="#383838" stroke-width="2"/>
+<path d="M432.613 171.447H396.613" stroke="#383838" stroke-width="2"/>
+<path d="M194.614 315C168.115 297 235.615 253.5 281.615 238L267.615 315H215.614H194.614Z" fill="white"/>
+<path d="M215.614 315H194.614C168.115 297 235.615 253.5 281.615 238L267.615 315H215.614ZM215.614 315C218.781 310.167 222.614 299 212.614 293" stroke="#383838" stroke-width="2"/>
+<path d="M259.093 315C258.354 277.409 269.586 245.892 278.113 230C294.204 194 340.817 206.667 362.113 217.5C406.504 240.613 421.016 280.684 423.621 315H259.093Z" fill="white" stroke="#383838" stroke-width="2"/>
+<path d="M273.614 184.002C278.378 123.087 327.638 102.251 348.22 148.571C359.52 174 353.614 217.5 371.614 235L280.113 252C277.613 241.999 277.114 226.002 280.114 207.002L277.187 200.839C275.4 199.109 273.553 198.321 273.464 193.002C273.413 189.991 273.459 186.989 273.614 184.002Z" fill="white"/>
+<path d="M274.729 159.023C274.337 166.302 277.202 172.387 281.119 172.602C284.598 172.79 287.729 168.317 288.675 162.248C288.755 161.698 288.473 161.153 287.965 160.892L282.678 158.174C281.632 157.643 281.734 156.119 282.837 155.714L287.35 154.075C287.978 153.852 288.355 153.179 288.172 152.53C287.096 148.862 285.032 146.361 282.549 146.235C278.631 146.02 275.137 151.757 274.745 159.035L274.729 159.023Z" fill="#383838"/>
+<path d="M301.709 158.03C301.317 165.309 304.182 171.394 308.1 171.609C311.579 171.797 314.709 167.324 315.655 161.255C315.735 160.705 315.454 160.159 314.946 159.899L309.659 157.181C308.612 156.65 308.714 155.126 309.818 154.721L314.331 153.082C314.959 152.859 315.336 152.186 315.153 151.537C314.077 147.869 312.013 145.368 309.529 145.242C305.612 145.027 302.118 150.764 301.726 158.042L301.709 158.03Z" fill="#383838"/>
+<path d="M280.113 252C277.613 241.999 277.114 226.002 280.114 207.002C278.576 198.194 273.612 201.81 273.464 193.002C273.413 189.991 273.459 186.989 273.614 184.002C278.378 123.087 327.638 102.251 348.22 148.571C359.52 174 353.614 217.5 371.614 235M273.464 193.002L280.114 207.002" stroke="#383838" stroke-width="2" stroke-miterlimit="10"/>
+<path d="M322.762 189.528C307.002 189.204 300.397 180.844 294.664 174.908C290.945 179.586 282.242 190.151 249.019 192.773C233.733 192.207 215.24 193.175 215.998 202.047C217.008 213.878 252.624 209.339 267.768 204.874L273.474 205.675C290.453 222.096 307.325 215.758 321.879 201.943C330.739 202.806 332.148 189.72 322.762 189.528Z" fill="#FF9538"/>
+<path d="M267.768 204.874L273.474 205.675C273.474 205.675 305.464 211.276 321.274 195.694M273.474 205.675C290.453 222.096 307.325 215.758 321.879 201.943C330.739 202.806 332.148 189.72 322.762 189.528C307.002 189.204 300.397 180.844 294.664 174.908C290.945 179.586 282.242 190.151 249.019 192.773M229.449 201.178C237.304 200.507 253.064 202.252 267.768 204.874M274.503 197.051C263.872 196.997 257.351 193.366 249.019 192.773M249.019 192.773C233.733 192.207 215.24 193.175 215.998 202.047C217.008 213.878 252.624 209.339 267.768 204.874" stroke="#383838" stroke-width="2"/>
+<path fill-rule="evenodd" clip-rule="evenodd" d="M346.798 156.529L360.724 151.072C360.315 130.153 348.234 91.4948 303.176 104.219C305.812 104.107 309.005 104.402 312.453 105.288C326.307 108.846 344.279 121.943 346.798 156.529Z" fill="#16AA98"/>
+<path d="M303.176 104.219C293.576 106.93 280.221 121.358 282.657 149C285.113 144 290.034 137.349 292.942 134C295.113 113.5 308.876 105.819 312.453 105.288C309.005 104.402 305.812 104.107 303.176 104.219Z" fill="#107367"/>
+<path d="M303.176 104.219C348.234 91.4948 360.315 130.153 360.724 151.072L346.798 156.529C344.279 121.943 326.307 108.846 312.453 105.288M303.176 104.219C293.576 106.93 280.221 121.358 282.657 149C285.113 144 290.034 137.349 292.942 134C295.113 113.5 308.876 105.819 312.453 105.288M303.176 104.219C305.812 104.107 309.005 104.402 312.453 105.288" stroke="#383838" stroke-width="2"/>
+<path d="M356.613 141C367.44 141 376.613 152.392 376.613 167C376.613 181.608 367.44 193 356.613 193C345.787 193 336.613 181.608 336.613 167C336.613 152.392 345.787 141 356.613 141Z" fill="#16AA98" stroke="#383838" stroke-width="2"/>
+<path d="M363.613 146C367.327 146 370.803 148.207 373.394 152.007C375.981 155.801 377.613 161.099 377.613 167C377.613 172.901 375.981 178.199 373.394 181.993C370.803 185.793 367.327 188 363.613 188C359.899 188 356.424 185.793 353.833 181.993C351.246 178.199 349.613 172.901 349.613 167C349.613 161.099 351.246 155.801 353.833 152.007C356.424 148.207 359.899 146 363.613 146Z" fill="#16AA98" stroke="#383838" stroke-width="2"/>
+<path d="M75.6133 315L455.613 315M291.613 329L413.613 329" stroke="#383838" stroke-width="2"/>
+<path d="M242.506 308.244C243.609 305.67 246.14 304 248.941 304H322.285C325.086 304 327.618 305.67 328.72 308.244L331.613 315H239.613L242.506 308.244Z" fill="#A2A2A2" stroke="#383838" stroke-width="2"/>
+<path d="M206.506 308.244C207.609 305.67 210.14 304 212.941 304H298.285C301.086 304 303.618 305.67 304.72 308.244L307.613 315H203.613L206.506 308.244Z" fill="#D9D9D9"/>
+<path d="M294.659 310.111H272.283M307.613 315L304.72 308.244C303.618 305.67 301.086 304 298.285 304H212.941C210.14 304 207.609 305.67 206.506 308.244L203.613 315H307.613Z" stroke="#383838" stroke-width="2"/>
+<rect x="1.34202" y="0.939693" width="147.263" height="111.261" rx="13" transform="matrix(1 0 0.34202 0.939693 72.2919 172.937)" fill="#A2A2A2" stroke="#383838" stroke-width="2"/>
+<rect x="1.34202" y="0.939693" width="140.707" height="111.261" rx="13" transform="matrix(1 0 0.34202 0.939693 72.2919 172.937)" fill="#D7D7D7" stroke="#383838" stroke-width="2"/>
+<path d="M163.814 230.167C160.228 233.677 153.688 233.079 149.206 228.833C144.723 224.586 143.996 218.298 147.582 214.788C151.167 211.279 157.707 211.876 162.19 216.123C163.123 217.007 163.894 217.98 164.496 218.998L170.218 218.998C172.181 218.998 174.102 220.558 174.509 222.482C174.916 224.406 173.655 225.966 171.692 225.966H168.833H165.973C165.708 227.553 164.995 229.011 163.814 230.167Z" fill="#818181"/>
+<path d="M157.613 253H183.613L180.613 279H154.613L157.613 253Z" fill="#383838"/>
+<path d="M133.56 302.421C135.43 298.681 149.923 267.826 156.935 252.865H183.116L159.74 302.421C157.559 306.629 156.374 315.044 169.09 315.044H140.572C132.157 315.044 131.222 307.096 133.56 302.421Z" fill="#D7D7D7"/>
+<path d="M156.935 252.865C149.923 267.826 135.43 298.681 133.56 302.421C131.222 307.096 132.157 315.044 140.572 315.044C143.874 315.044 157.964 315.044 169.09 315.044M156.935 252.865H183.116M156.935 252.865H152.088M191.359 315.044C183.1 315.044 180.652 315.044 169.09 315.044M183.116 252.865L159.74 302.421C157.559 306.629 156.374 315.044 169.09 315.044M183.116 252.865H187.619" stroke="#383838" stroke-width="2"/>
+<path d="M136.661 270.163L133.389 261.28M131.051 270.163L127.779 261.28M125.441 270.163L122.169 261.28M119.831 270.163L116.559 261.28" stroke="#383838" stroke-width="2"/>
+<path d="M236.708 270.163L233.436 261.28M231.098 270.163L227.826 261.28M225.488 270.163L222.216 261.28M219.878 270.163L216.605 261.28" stroke="#383838" stroke-width="2"/>
+<path d="M306.917 267.424C326.411 263.411 362.532 259.971 386.613 263.411L375.146 315C370.559 314.809 361.959 315.688 339.025 311.561C325.734 309.169 320.684 304.771 319.327 300.643C311.161 303.697 298.505 305.768 292.763 293.826C285.867 300.275 273.662 305.175 273.662 299.523C272.516 281.18 291.642 270.568 306.917 267.424Z" fill="white"/>
+<path d="M386.613 263.411C362.532 259.971 326.411 263.411 306.917 267.424C291.642 270.568 272.516 281.18 273.662 299.523C273.662 306.975 294.877 296.084 297.17 287.486C299.463 278.888 289.902 286.559 292.01 292.071C299.463 311.561 322.971 299.523 326.411 297.23C329.851 294.938 329.278 288.059 322.398 290.925C320.031 291.911 310.357 306.402 339.025 311.561C361.959 315.688 370.559 314.809 375.146 315" stroke="#383838" stroke-width="2"/>
+<rect x="201.723" y="27.11" width="79.78" height="57.78" rx="9.30307" fill="white"/>
+<rect x="201.723" y="27.11" width="79.78" height="57.78" rx="9.30307" stroke="#383838" stroke-width="2.22"/>
+<path d="M232.146 61.7631V64.6006L218.026 58.2838V55.48L232.146 49.0956V52.0007L221.302 56.865L232.146 61.7631ZM238.295 70.6473H235.559L245.119 42.3396H247.855L238.295 70.6473ZM265.233 58.2838L251.113 64.6006V61.7631L261.956 56.865L251.113 52.0007V49.0956L265.233 55.48V58.2838Z" fill="#383838"/>
+<path d="M237.176 80.8398H252.158V95.6862L237.176 80.8398Z" fill="white"/>
+<path d="M252.158 80.8398V95.6862L237.176 80.8398" stroke="#383838" stroke-width="2.22"/>
+<path d="M106.409 220.804C105.913 224.486 95.8454 226.17 83.9225 224.565C71.9996 222.959 62.7362 218.673 63.232 214.99C63.7279 211.308 73.7953 209.624 85.7182 211.229C97.6411 212.835 106.905 217.121 106.409 220.804Z" fill="#FF7169"/>
+<path d="M106.409 220.804C105.913 224.486 95.8454 226.17 83.9225 224.565C71.9996 222.959 62.7362 218.673 63.232 214.99L59.4047 243.414C59.33 243.969 59.4442 244.53 59.7902 244.968C61.3787 246.981 66.9799 252.773 79.8902 254.511C92.8005 256.25 99.7342 252.146 101.799 250.625C102.248 250.294 102.507 249.783 102.581 249.228L106.409 220.804Z" fill="#FF7169"/>
+<path d="M106.409 220.804C105.913 224.486 95.8454 226.17 83.9225 224.565C71.9996 222.959 62.7362 218.673 63.232 214.99M106.409 220.804C106.905 217.121 97.6411 212.835 85.7182 211.229C73.7953 209.624 63.7279 211.308 63.232 214.99M106.409 220.804L102.581 249.228C102.507 249.783 102.248 250.294 101.799 250.625C99.7342 252.146 92.8005 256.25 79.8902 254.511C66.9799 252.773 61.3787 246.981 59.7902 244.968C59.4442 244.53 59.33 243.969 59.4047 243.414L63.232 214.99" stroke="#383838" stroke-width="2" stroke-miterlimit="10"/>
+<path d="M211.496 152.25C212.199 151.35 213.529 151.197 214.419 151.912L219.481 155.984C220.316 156.656 220.453 157.849 219.793 158.693L215.791 163.81C215.088 164.709 213.757 164.863 212.868 164.147L207.806 160.075C206.971 159.404 206.834 158.211 207.493 157.367L211.496 152.25Z" fill="#FFDE00" stroke="#383838" stroke-width="2" stroke-miterlimit="10"/>
+<path d="M386.579 71.567C387.135 71.1101 387.974 71.1973 388.423 71.7587L390.98 74.9541C391.402 75.4809 391.324 76.2336 390.803 76.6624L387.643 79.2631C387.087 79.7201 386.248 79.6328 385.799 79.0714L383.242 75.8761C382.82 75.3493 382.898 74.5966 383.419 74.1678L386.579 71.567Z" fill="#FFDE00" stroke="#383838" stroke-width="2" stroke-miterlimit="10"/>
+<path d="M138.835 113.338C139.38 115.284 137.883 117.201 135.863 117.145L119.732 116.699C117.272 116.631 115.936 113.793 117.45 111.854L129.235 96.7586C130.749 94.819 133.826 95.427 134.489 97.7968L138.835 113.338Z" fill="#6FC2FF" stroke="#383838" stroke-width="2" stroke-miterlimit="10"/>
+</svg></g>
+<rect x="36" y="94" width="650" height="78" rx="14" fill="#383838" stroke="#383838" stroke-width="2"/>
+<rect x="32" y="90" width="650" height="78" rx="14" fill="#FFFFFF" stroke="#383838" stroke-width="2"/>
+<text x="55" y="121" text-anchor="start" font-family="Inter, Arial, DejaVu Sans, sans-serif" font-size="22" font-weight="700" fill="#383838">Terraform</text>
+<text x="55" y="149" text-anchor="start" font-family="Inter, Arial, DejaVu Sans, sans-serif" font-size="19" font-weight="400" fill="#383838">Define accounts, compute, databases and share grants.</text>
+<path d="M155 175 V225" stroke="#674399" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" fill="none" stroke-dasharray="7 7"/>
+<path d="M155 234 l-6 -10 h12 Z" stroke="#674399" stroke-width="1" stroke-linejoin="round" stroke-linecap="round" fill="#674399"/>
+<text x="168" y="209.5" text-anchor="start" font-family="Inter, Arial, DejaVu Sans, sans-serif" font-size="16" font-weight="700" fill="#674399">creates</text>
+<path d="M554 175 V194 H847" stroke="#674399" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" fill="none" stroke-dasharray="7 7"/>
+<path d="M847 194 V225" stroke="#674399" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" fill="none" stroke-dasharray="7 7"/>
+<path d="M847 234 l-6 -10 h12 Z" stroke="#674399" stroke-width="1" stroke-linejoin="round" stroke-linecap="round" fill="#674399"/>
+<text x="860" y="219.0" text-anchor="start" font-family="Inter, Arial, DejaVu Sans, sans-serif" font-size="16" font-weight="700" fill="#674399">creates</text>
+<rect x="36" y="248" width="246" height="91" rx="14" fill="#383838" stroke="#383838" stroke-width="2"/>
+<rect x="32" y="244" width="246" height="91" rx="14" fill="#CBEFE7" stroke="#383838" stroke-width="2"/>
+<text x="155.0" y="281" text-anchor="middle" font-family="Inter, Arial, DejaVu Sans, sans-serif" font-size="22" font-weight="700" fill="#383838">Writer account</text>
+<text x="155.0" y="311" text-anchor="middle" font-family="Inter, Arial, DejaVu Sans, sans-serif" font-size="18" font-weight="400" fill="#383838">Owns the database</text>
+<rect x="376" y="248" width="256" height="91" rx="14" fill="#383838" stroke="#383838" stroke-width="2"/>
+<rect x="372" y="244" width="256" height="91" rx="14" fill="#FFFFFF" stroke="#383838" stroke-width="2"/>
+<text x="500.0" y="281" text-anchor="middle" font-family="Inter, Arial, DejaVu Sans, sans-serif" font-size="22" font-weight="700" fill="#383838">Restricted share</text>
+<text x="500.0" y="311" text-anchor="middle" font-family="Inter, Arial, DejaVu Sans, sans-serif" font-size="18" font-weight="400" fill="#383838">Publishes selected data</text>
+<rect x="726" y="248" width="242" height="91" rx="14" fill="#383838" stroke="#383838" stroke-width="2"/>
+<rect x="722" y="244" width="242" height="91" rx="14" fill="#CDE9FF" stroke="#383838" stroke-width="2"/>
+<text x="843.0" y="281" text-anchor="middle" font-family="Inter, Arial, DejaVu Sans, sans-serif" font-size="22" font-weight="700" fill="#383838">Reader account</text>
+<text x="843.0" y="311" text-anchor="middle" font-family="Inter, Arial, DejaVu Sans, sans-serif" font-size="18" font-weight="400" fill="#383838">Uses its own compute</text>
+<path d="M289 290 H356" stroke="#383838" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" fill="none"/>
+<path d="M364 290 l-10 -6 v12 Z" stroke="#383838" stroke-width="1" stroke-linejoin="round" stroke-linecap="round" fill="#383838"/>
+<text x="326.5" y="277" text-anchor="middle" font-family="Inter, Arial, DejaVu Sans, sans-serif" font-size="16" font-weight="700" fill="#383838">shares</text>
+<path d="M713 290 H647" stroke="#175F87" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" fill="none"/>
+<path d="M639 290 l10 -6 v12 Z" stroke="#175F87" stroke-width="1" stroke-linejoin="round" stroke-linecap="round" fill="#175F87"/>
+<text x="676.0" y="277" text-anchor="middle" font-family="Inter, Arial, DejaVu Sans, sans-serif" font-size="16" font-weight="700" fill="#175F87">reads</text>
+<text x="34" y="364" text-anchor="start" font-family="Inter, Arial, DejaVu Sans, sans-serif" font-size="17" font-weight="400" fill="#595854">A pipeline loads the writer’s tables.</text>
+<text x="568" y="364" text-anchor="start" font-family="Inter, Arial, DejaVu Sans, sans-serif" font-size="17" font-weight="400" fill="#595854">Attach once, then query from BI or an app.</text>
 </svg>
