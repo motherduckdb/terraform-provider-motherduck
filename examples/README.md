@@ -1,19 +1,21 @@
 # Choose an example
 
-Start with a **root module** if you want to run Terraform. Copy the whole
-directory, including SQL templates and variable files. A **reference snippet**
-shows one block and often needs an existing account, role, or database.
+Copy a **root module** to run Terraform. Include its SQL templates and
+variable files. [Reference snippets](#look-up-a-block) show individual
+features and usually omit the provider requirement.
 
 ## First run
 
 | Goal | Directory | What to expect |
 | --- | --- | --- |
+| Test without credentials | [Mock plans](existing-database/README.md#try-it-without-credentials) | Terraform 1.7+ checks the table destination and rejects the wrong writer |
 | Check a token | [Identity check](identity-check/README.md) | A plan reads the account and version without creating objects |
 | Create one database | [Provider quickstart](../README.md#create-one-database) | One database and an output with its name |
+| Add a table to an existing database | [Existing database](existing-database/README.md#plan-against-your-database) | Terraform manages only the new table |
 | Query sample data | [Orders warehouse](warehouses/simple/README.md) | Five resources, then two completed orders totaling `125.00` after loading the sample |
 
-Use Terraform 1.5+ and inject `MOTHERDUCK_TOKEN` for the intended SQL account.
-An admin token is only needed for roots that also manage REST objects.
+For live SQL operations use Terraform 1.5+ and inject `MOTHERDUCK_TOKEN`
+for the intended account. REST operations use `MOTHERDUCK_ADMIN_TOKEN`.
 [Check the account and state](../docs/guides/automation.md) before applying.
 
 ## Choose a workload
@@ -33,6 +35,22 @@ An admin token is only needed for roots that also manage REST objects.
 | Use Pulumi Python | [Pulumi](pulumi/python/README.md) | Existing SQL writer | Database, schema and table through the pinned bridge |
 
 ## Look up a block
+
+To validate a snippet without credentials, start at the repository root.
+Use [versions.tf](warehouses/simple/versions.tf) to tell Terraform where to
+find `motherduckdb/motherduck`. Otherwise it can look for `hashicorp/motherduck`.
+
+```shell
+scratch="$(mktemp -d)"
+cp examples/warehouses/simple/versions.tf examples/resources/motherduck_table/resource.tf "$scratch/"
+terraform -chdir="$scratch" init -backend=false -input=false
+terraform -chdir="$scratch" validate
+```
+
+Stop after validation. This table snippet also declares a database and a
+schema. For an existing project, reuse its provider configuration and copy
+only the blocks you need. Check the [locked schema](../docs/guides/automation.md)
+before using an argument from `main`.
 
 - [Resources](resources) create or adopt objects. [Guide grants](resources/motherduck_guide_grant/resource.tf) show how to share a Guide with one role.
 - [Data sources](data-sources) look up existing objects. [Guide grantees](data-sources/motherduck_guide_grantees/data-source.tf) check for organization-wide access.

@@ -51,7 +51,7 @@ make workflow-check
 
 - `make test-unit` runs all Go tests with the race detector, shuffled order, and a five-minute timeout.
 - `make test-contract` runs only `TestContract*` tests in `internal/provider` against the real Terraform protocol with strict in-memory SQL and REST backends. Unexpected or duplicate backend operations fail the test.
-- `make test-cli` builds the provider once and runs example validation, invalid-import, invalid-configuration, and missing-credential checks, each in its own directory. Offline cases strip inherited credentials and Terraform settings. `TERRAFORM_BIN` selects the CLI. Every example is validated. Resource and blueprint examples also run offline plans. Data sources and ephemeral resources stop at validation because planning them calls the service.
+- `make test-cli` builds the provider once and runs example validation, invalid-import, invalid-configuration, and missing-credential checks, each in its own directory. Offline cases strip inherited credentials and Terraform settings. `TERRAFORM_BIN` selects the CLI. Resource and blueprint examples also run offline plans. Examples that read data sources or open ephemeral resources stop at validation unless they have mock tests. On Terraform 1.7+, the [existing database example](existing-database.md) tests both a matching and a mismatched writer with a mock provider.
 - `make test-scripts` checks shell syntax and runs fault-injection tests for the harness itself. It needs `gpg`.
 
 ShellCheck and `gpg` are required locally (`brew install shellcheck gnupg` on macOS).

@@ -1,0 +1,68 @@
+---
+page_title: "Add a table to an existing database"
+subcategory: "Deployment architectures"
+description: |-
+  Test a table plan without credentials, then check the SQL writer before managing a table in a database owned by another project.
+---
+
+# Add a table to an existing database
+
+Use this root when another project manages the database. Terraform reads
+the [database](../data-sources/database.md) and the [SQL session user](../data-sources/current_user.md).
+It manages only the new [table](../resources/table.md). The `main` schema
+already exists.
+
+## 1. Configure the table
+
+Save this as `main.tf` in an empty directory. Keep the provider requirement
+when copying the example into a new module.
+
+{{tffile "examples/existing-database/main.tf"}}
+
+## 2. Test the plan without credentials
+
+With Terraform 1.7+, create a `checks` directory next to `main.tf` and save
+the following as `checks/plan.tftest.hcl`. On Terraform 1.5 or 1.6, skip
+this step.
+
+{{codefile "hcl" "examples/existing-database/checks/plan.tftest.hcl"}}
+
+```shell
+terraform init -backend=false -input=false
+terraform validate
+terraform test -test-directory=checks
+```
+
+Expect **2 passed, 0 failed**. The first plan checks the table destination.
+The second passes only if the wrong writer is rejected. Terraform installs
+the provider for its schema and uses mock data for both plans. You can stop
+here without connecting to MotherDuck.
+
+## 3. Plan with the database owner
+
+Use a disposable native database where `main.tf_demo_events` is free.
+Inject its owner's read-write token as `MOTHERDUCK_TOKEN`. Replace the
+sample values below. Take the expected username from the deployment
+configuration so a token for a different account fails the check.
+
+```shell
+export TF_VAR_database_name=orders_dev
+export TF_VAR_expected_user=svc_analytics_writer
+terraform init -input=false
+terraform plan -input=false -out=table.tfplan
+```
+
+Expect **1 to add, 0 to change, 0 to destroy** for `motherduck_table.events`.
+A missing database or wrong user fails the plan. The lookup only checks
+visibility. It cannot verify write access or detect an existing table
+outside state. If the table already exists, [check ownership](state-and-lifecycle.md#imports)
+before considering an import.
+
+The writer check runs at plan time. After approval, use the same credentials
+for `terraform apply table.tfplan`.
+Run `terraform plan -input=false -detailed-exitcode` with the same inputs
+and expect exit code `0`. The table starts empty.
+
+To clean up, review `terraform plan -destroy -out=cleanup.tfplan`. Only the
+table should be listed. Applying that plan with `terraform apply cleanup.tfplan`
+deletes the table and all its rows.
