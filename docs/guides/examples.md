@@ -12,6 +12,7 @@ including SQL templates. The examples on individual resource pages are
 shorter snippets and can refer to objects you already own.
 
 For a first connection, run the [read-only identity check](https://github.com/motherduckdb/terraform-provider-motherduck/tree/v0.4.6/examples/identity-check).
+To try Terraform without a token, [test a table in an existing database](existing-database.md).
 For an automated change, follow [plan changes with agents and CI](automation.md).
 
 | Goal | Registry guide | Project on GitHub |

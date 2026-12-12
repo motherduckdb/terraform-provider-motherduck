@@ -10,6 +10,7 @@ Use `motherduckdb/motherduck` to manage databases, compute, service accounts,
 and access to data in [MotherDuck](https://motherduck.com/docs/).
 
 - **Check the connection** with the [read-only example](https://github.com/motherduckdb/terraform-provider-motherduck/tree/v0.4.6/examples/identity-check).
+- **Test without a token** by [planning a table with a mock writer](guides/existing-database.md).
 - **Create a database** with the configuration below, or [load orders and query daily revenue](guides/getting-started.md).
 - **Automate a change** with the [agent and CI guide](guides/automation.md). It covers schema discovery, identity checks, and safe plan summaries.
 
@@ -120,10 +121,11 @@ See [authentication and account ownership](guides/authentication.md).
 
 ## Connect an existing database
 
-To look up a database that another tool manages, use the
-[database data source](data-sources/database.md). To take over its lifecycle,
-[import it](guides/state-and-lifecycle.md#imports). Leave the provider's
-`database` argument unset when creating a database in the same apply.
+To [add a table to an existing database](guides/existing-database.md),
+use the [database data source](data-sources/database.md) and check the SQL
+writer. To take over the database's lifecycle, [import it](guides/state-and-lifecycle.md#imports).
+Leave the provider's `database` argument unset when creating a database in
+the same apply.
 
 ## Before using production data
 

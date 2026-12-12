@@ -83,11 +83,15 @@ replaces the table and its rows, so review those plans carefully.
 ## Databases owned by another deployment
 
 Use the [`motherduck_database` data source](../data-sources/database.md) to look
-up a required database by exact name without taking ownership of its lifecycle.
-It returns metadata and fails when the database is absent from the caller's
-catalog. Use the returned name or UUID in dependent configuration. Use the
-`motherduck_databases` data source for inventory queries where an empty list
-is valid.
+up a required database by name without taking ownership of its lifecycle.
+The lookup ignores letter case and fails if the caller cannot see a matching
+database. Use its name or UUID in dependent configuration, for example
+when [adding a table](existing-database.md).
+
+Use [`motherduck_databases`](../data-sources/databases.md) for inventory
+queries where an empty list is valid. An empty list can also mean the
+caller lacks visibility. Check the owner before creating a database with
+that name.
 
 This check confirms catalog visibility when Terraform reads it, not the
 presence of rows or access to every table. Keep application data checks in the

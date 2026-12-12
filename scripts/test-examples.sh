@@ -14,38 +14,15 @@ terraform_cli_version() {
   "${TERRAFORM_BIN}" version -json | jq -er '.terraform_version'
 }
 
-terraform_supports_ephemeral_examples() {
-  local version="$1"
+cli_at_least() {
   local major
   local minor
 
-  if [[ -z "${version}" ]]; then
-    return 1
-  fi
-
-  IFS=. read -r major minor _ <<<"${version}"
-  if [[ "${major}" =~ ^[0-9]+$ && "${minor}" =~ ^[0-9]+$ ]] && ((major > 1 || (major == 1 && minor >= 10))); then
-    return 0
-  fi
-  return 1
-}
-
-# Write-only arguments need Terraform 1.11 or OpenTofu 1.11.
-terraform_supports_write_only_examples() {
-  local version="$1"
-  local major
-  local minor
-
-  IFS=. read -r major minor _ <<<"${version}"
-  [[ "${major}" =~ ^[0-9]+$ && "${minor}" =~ ^[0-9]+$ ]] && ((major > 1 || (major == 1 && minor >= 11)))
+  IFS=. read -r major minor _ <<<"${TERRAFORM_CLI_VERSION}"
+  [[ "${major}" =~ ^[0-9]+$ && "${minor}" =~ ^[0-9]+$ ]] && ((major > $1 || (major == $1 && minor >= $2)))
 }
 
 TERRAFORM_CLI_VERSION="$(terraform_cli_version)"
-if terraform_supports_ephemeral_examples "${TERRAFORM_CLI_VERSION}"; then
-  EPHEMERAL_EXAMPLES_SUPPORTED=1
-else
-  EPHEMERAL_EXAMPLES_SUPPORTED=0
-fi
 
 result_dir="${ROOT_DIR}/test-results/examples-${RUN_ID}"
 if [[ -e "${result_dir}" ]]; then
@@ -247,12 +224,12 @@ validated_count=0
 planned_count=0
 while IFS= read -r example_dir; do
   relative_dir="${example_dir#"${ROOT_DIR}/"}"
-  if [[ "${relative_dir}" == examples/ephemeral-resources/* && "${EPHEMERAL_EXAMPLES_SUPPORTED}" != "1" ]]; then
+  if [[ "${relative_dir}" == examples/ephemeral-resources/* ]] && ! cli_at_least 1 10; then
     echo "==> Skipping ${relative_dir}. Terraform ${TERRAFORM_CLI_VERSION:-unknown} does not support ephemeral blocks"
     continue
   fi
 
-  if [[ "${relative_dir}" == */write_only || "${relative_dir}" == examples/data-lake ]] && ! terraform_supports_write_only_examples "${TERRAFORM_CLI_VERSION}"; then
+  if [[ "${relative_dir}" == */write_only || "${relative_dir}" == examples/data-lake ]] && ! cli_at_least 1 11; then
     echo "==> Skipping ${relative_dir}. Terraform ${TERRAFORM_CLI_VERSION:-unknown} does not support write-only arguments"
     continue
   fi
@@ -285,6 +262,17 @@ HCL
   TF_CLI_CONFIG_FILE="${cli_config}" "${TERRAFORM_BIN}" -chdir="${work_dir}" init -backend=false -input=false
   TF_CLI_CONFIG_FILE="${cli_config}" "${TERRAFORM_BIN}" -chdir="${work_dir}" validate
   validated_count=$((validated_count + 1))
+
+  if [[ "${relative_dir}" == examples/existing-database ]]; then
+    # A regular plan would read the live catalog even with -refresh=false.
+    if cli_at_least 1 7 && [[ "$("${TERRAFORM_BIN}" version)" == Terraform* ]]; then
+      cp -R "${example_dir}/checks" "${work_dir}/"
+      TF_CLI_CONFIG_FILE="${cli_config}" "${TERRAFORM_BIN}" -chdir="${work_dir}" test -test-directory=checks
+    else
+      echo "==> Validated ${relative_dir}. Mock plans require Terraform 1.7+"
+    fi
+    continue
+  fi
 
   if [[ "${relative_dir}" == examples/data-sources/* || "${relative_dir}" == examples/identity-check || "${relative_dir}" == examples/share-access-audit || "${relative_dir}" == examples/role-access-audit ]]; then
     echo "==> Skipping offline plan for ${relative_dir}. Terraform reads data sources during plan"

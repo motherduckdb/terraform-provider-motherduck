@@ -12,6 +12,7 @@ a Terraform plan before they reach your warehouse.
 
 ## Start here
 
+- **Try Terraform without a token.** [Run two mock plans](examples/existing-database/README.md#try-it-without-credentials) to check the target table and reject an unexpected SQL user.
 - **Check a connection without creating anything.** Run the [identity check](examples/identity-check/README.md) to see the SQL account and MotherDuck version.
 - **Create one database.** Follow the quickstart below. You only need a read-write SQL token.
 - **Build a working warehouse.** [Load three orders and query daily revenue](docs/guides/getting-started.md). Expect two completed orders totaling `125.00`.
@@ -76,6 +77,7 @@ only the disposable database will be destroyed, then run
 
 | You need | Start with | What to check |
 | --- | --- | --- |
+| A new table in a database managed elsewhere | [Existing database](examples/existing-database/README.md) | The plan creates only the table |
 | Raw data, transformations, and reporting tables | [Layered warehouse](docs/guides/warehouse-examples.md) | The pipeline refreshes rows after apply |
 | Separate development and production | [Environments](docs/guides/environments.md) | Each environment has its own owner and state |
 | Read-only BI tools and agents | [Reader accounts](docs/guides/bi-and-agent-readers.md) | Each tool queries the same share on its own compute |

@@ -6,22 +6,26 @@ Use MOTHERDUCK_TOKEN for SQL ownership and MOTHERDUCK_ADMIN_TOKEN for REST admin
 
 ## Start here
 
+- [Inspect the locked schema and review a plan](https://raw.githubusercontent.com/motherduckdb/terraform-provider-motherduck/main/docs/guides/automation.md)
 - [Provider configuration](https://raw.githubusercontent.com/motherduckdb/terraform-provider-motherduck/main/docs/index.md)
-- [Plan with agents and CI](https://raw.githubusercontent.com/motherduckdb/terraform-provider-motherduck/main/docs/guides/automation.md)
-- [Runnable examples](https://raw.githubusercontent.com/motherduckdb/terraform-provider-motherduck/main/examples/README.md)
+- [Runnable examples and snippet validation](https://raw.githubusercontent.com/motherduckdb/terraform-provider-motherduck/main/examples/README.md)
 - [Read-only connection check](https://raw.githubusercontent.com/motherduckdb/terraform-provider-motherduck/main/examples/identity-check/README.md)
+- [HCL to check the SQL identity](https://raw.githubusercontent.com/motherduckdb/terraform-provider-motherduck/main/examples/identity-check/main.tf)
+- [HCL to create one database](https://raw.githubusercontent.com/motherduckdb/terraform-provider-motherduck/main/examples/provider/provider.tf)
+- [HCL to add a table to an existing database](https://raw.githubusercontent.com/motherduckdb/terraform-provider-motherduck/main/examples/existing-database/main.tf)
+- [Mock plans for the table in checks/plan.tftest.hcl](https://raw.githubusercontent.com/motherduckdb/terraform-provider-motherduck/main/examples/existing-database/checks/plan.tftest.hcl)
 
 ## Managed resources
 
 - [motherduck_access_token (Resource)](https://raw.githubusercontent.com/motherduckdb/terraform-provider-motherduck/main/docs/resources/access_token.md)
 - [motherduck_database (Resource)](https://raw.githubusercontent.com/motherduckdb/terraform-provider-motherduck/main/docs/resources/database.md)
-- [motherduck_dive (Resource)](https://raw.githubusercontent.com/motherduckdb/terraform-provider-motherduck/main/docs/resources/dive.md)
+- [motherduck_dive (Resource) (experimental)](https://raw.githubusercontent.com/motherduckdb/terraform-provider-motherduck/main/docs/resources/dive.md)
 - [motherduck_dive_grant (Resource)](https://raw.githubusercontent.com/motherduckdb/terraform-provider-motherduck/main/docs/resources/dive_grant.md)
 - [motherduck_duckling_config (Resource)](https://raw.githubusercontent.com/motherduckdb/terraform-provider-motherduck/main/docs/resources/duckling_config.md)
 - [motherduck_flight (Resource)](https://raw.githubusercontent.com/motherduckdb/terraform-provider-motherduck/main/docs/resources/flight.md)
 - [motherduck_flight_grant (Resource)](https://raw.githubusercontent.com/motherduckdb/terraform-provider-motherduck/main/docs/resources/flight_grant.md)
-- [motherduck_flight_run (Resource)](https://raw.githubusercontent.com/motherduckdb/terraform-provider-motherduck/main/docs/resources/flight_run.md)
-- [motherduck_guide (Resource)](https://raw.githubusercontent.com/motherduckdb/terraform-provider-motherduck/main/docs/resources/guide.md)
+- [motherduck_flight_run (Resource) (deprecated)](https://raw.githubusercontent.com/motherduckdb/terraform-provider-motherduck/main/docs/resources/flight_run.md)
+- [motherduck_guide (Resource) (experimental)](https://raw.githubusercontent.com/motherduckdb/terraform-provider-motherduck/main/docs/resources/guide.md)
 - [motherduck_guide_grant (Resource)](https://raw.githubusercontent.com/motherduckdb/terraform-provider-motherduck/main/docs/resources/guide_grant.md)
 - [motherduck_role (Resource)](https://raw.githubusercontent.com/motherduckdb/terraform-provider-motherduck/main/docs/resources/role.md)
 - [motherduck_role_grant (Resource)](https://raw.githubusercontent.com/motherduckdb/terraform-provider-motherduck/main/docs/resources/role_grant.md)
@@ -48,7 +52,7 @@ Use MOTHERDUCK_TOKEN for SQL ownership and MOTHERDUCK_ADMIN_TOKEN for REST admin
 - [motherduck_database_snapshots (Data Source)](https://raw.githubusercontent.com/motherduckdb/terraform-provider-motherduck/main/docs/data-sources/database_snapshots.md)
 - [motherduck_databases (Data Source)](https://raw.githubusercontent.com/motherduckdb/terraform-provider-motherduck/main/docs/data-sources/databases.md)
 - [motherduck_dive (Data Source)](https://raw.githubusercontent.com/motherduckdb/terraform-provider-motherduck/main/docs/data-sources/dive.md)
-- [motherduck_dive_embed_session (Data Source)](https://raw.githubusercontent.com/motherduckdb/terraform-provider-motherduck/main/docs/data-sources/dive_embed_session.md)
+- [motherduck_dive_embed_session (Data Source) (deprecated)](https://raw.githubusercontent.com/motherduckdb/terraform-provider-motherduck/main/docs/data-sources/dive_embed_session.md)
 - [motherduck_dive_grantees (Data Source)](https://raw.githubusercontent.com/motherduckdb/terraform-provider-motherduck/main/docs/data-sources/dive_grantees.md)
 - [motherduck_dive_versions (Data Source)](https://raw.githubusercontent.com/motherduckdb/terraform-provider-motherduck/main/docs/data-sources/dive_versions.md)
 - [motherduck_dives (Data Source)](https://raw.githubusercontent.com/motherduckdb/terraform-provider-motherduck/main/docs/data-sources/dives.md)
@@ -83,8 +87,8 @@ Use MOTHERDUCK_TOKEN for SQL ownership and MOTHERDUCK_ADMIN_TOKEN for REST admin
 
 ## Ephemeral resources
 
-- [generated by https://github.com/hashicorp/terraform-plugin-docs](https://raw.githubusercontent.com/motherduckdb/terraform-provider-motherduck/main/docs/ephemeral-resources/dive_embed_session.md)
-- [generated by https://github.com/hashicorp/terraform-plugin-docs](https://raw.githubusercontent.com/motherduckdb/terraform-provider-motherduck/main/docs/ephemeral-resources/short_lived_token.md)
+- [motherduck_dive_embed_session (Ephemeral Resource)](https://raw.githubusercontent.com/motherduckdb/terraform-provider-motherduck/main/docs/ephemeral-resources/dive_embed_session.md)
+- [motherduck_short_lived_token (Ephemeral Resource)](https://raw.githubusercontent.com/motherduckdb/terraform-provider-motherduck/main/docs/ephemeral-resources/short_lived_token.md)
 
 ## Guides
 
@@ -101,6 +105,7 @@ Use MOTHERDUCK_TOKEN for SQL ownership and MOTHERDUCK_ADMIN_TOKEN for REST admin
 - [Choose a deployment architecture](https://raw.githubusercontent.com/motherduckdb/terraform-provider-motherduck/main/docs/guides/deployment-model.md)
 - [Separate development and production](https://raw.githubusercontent.com/motherduckdb/terraform-provider-motherduck/main/docs/guides/environments.md)
 - [Choose and run an example](https://raw.githubusercontent.com/motherduckdb/terraform-provider-motherduck/main/docs/guides/examples.md)
+- [Add a table to an existing database](https://raw.githubusercontent.com/motherduckdb/terraform-provider-motherduck/main/docs/guides/existing-database.md)
 - [Create your first warehouse](https://raw.githubusercontent.com/motherduckdb/terraform-provider-motherduck/main/docs/guides/getting-started.md)
 - [Install from GitHub Releases](https://raw.githubusercontent.com/motherduckdb/terraform-provider-motherduck/main/docs/guides/github-installation.md)
 - [Run a local provider build](https://raw.githubusercontent.com/motherduckdb/terraform-provider-motherduck/main/docs/guides/local-development.md)
