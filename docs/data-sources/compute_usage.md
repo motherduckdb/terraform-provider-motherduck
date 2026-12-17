@@ -29,6 +29,8 @@ This data source inspects existing objects without taking lifecycle ownership.
 Use it with credentials that can read them. See
 [authentication](../guides/authentication.md).
 
+For per-run Flight hours, see [motherduck_flight_usage](flight_usage.md).
+
 ## Example Usage
 
 ```terraform

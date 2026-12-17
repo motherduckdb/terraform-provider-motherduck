@@ -152,3 +152,33 @@ func requireLiveSQL(t *testing.T) {
 		t.Fatal("MOTHERDUCK_TOKEN is required for live SQL integration tests")
 	}
 }
+
+// Bind the deployed schemas without reading repository contents or syncing a
+// Flight. The release gate must use an up-to-date extension.
+func TestIntegrationFlightSQLSurfaces(t *testing.T) {
+	requireLiveSQL(t)
+	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Minute)
+	defer cancel()
+	client, err := New(ctx, Config{Token: os.Getenv("MOTHERDUCK_TOKEN")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() {
+		if err := client.Close(); err != nil {
+			t.Error(err)
+		}
+	}()
+	for _, tc := range []struct{ name, query string }{
+		{"md_flight_usage", "SELECT run_id, start_time, end_time, user_id, user_name, flight_id, flight_name, flight_size, trigger_type, flight_hours FROM md_information_schema.flight_usage ORDER BY end_time, run_id"},
+		{"md_list_github_installations", "SELECT installation_id, account_login, status, repository_selection, list_sort(repositories) AS repositories FROM md_list_github_installations() ORDER BY installation_id"},
+		{"md_create_flight_from_github", "SELECT flight_id::VARCHAR FROM md_create_flight_from_github(github := 'example/app@main', name := 'example', include_config := false, include_schedule := false)"},
+		{"md_update_flight_from_github", "SELECT flight_id::VARCHAR FROM md_update_flight_from_github(flight_id := '00000000-0000-0000-0000-000000000001'::UUID, github := 'example/app@main', name := 'example', include_config := false, include_schedule := false)"},
+		{"flight_origin", "SELECT origin.github.repo_full_name, origin.github.path, origin.github.ref, origin.github.commit_sha, origin.github.tree_sha FROM md_get_flight_version(flight_id := '00000000-0000-0000-0000-000000000001'::UUID, version_number := 1)"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if _, err := client.QueryRowsJSON(ctx, "DESCRIBE "+tc.query); err != nil {
+				t.Fatal(err)
+			}
+		})
+	}
+}

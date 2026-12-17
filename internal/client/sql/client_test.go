@@ -187,6 +187,25 @@ func TestOneTimeInitializerExplainsConnectionFailures(t *testing.T) {
 	}
 }
 
+func TestOneTimeInitializerExplainsVersionMismatch(t *testing.T) {
+	for message, want := range map[string]string{
+		"Your MotherDuck extension is too new. (you are using version v2.0.1-test)":                        "supported by the target region",
+		"Your MotherDuck extension is old and no longer supported. Please update it by restarting DuckDB.": "refresh any preinstalled extension",
+		"Your MotherDuck extension is running on DuckDB 2.0.1 which is not yet supported.":                 "provider release",
+		"Your MotherDuck extension is running on DuckDB 1.0.0 which is no longer supported.":               "provider release",
+	} {
+		initializer := &oneTimeInitializer{queries: []string{"ATTACH 'md:'"}, token: "test-token"}
+		execer := &recordingExecer{attachFailures: 1, attachError: "Could not connect to MotherDuck. " + message + " test-token"}
+		err := initializer.run(t.Context(), execer)
+		if err == nil || !strings.Contains(err.Error(), message) || !strings.Contains(err.Error(), want) || strings.Contains(err.Error(), "test-token") || strings.Contains(err.Error(), "network, proxy") {
+			t.Errorf("unexpected version diagnostic: %v", err)
+		}
+		if len(execer.queries) != 1 {
+			t.Errorf("unexpected retry: %v", execer.queries)
+		}
+	}
+}
+
 type recordingExecer struct {
 	contexts       []context.Context
 	queries        []string

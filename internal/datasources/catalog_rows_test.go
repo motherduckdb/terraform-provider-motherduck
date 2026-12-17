@@ -110,7 +110,7 @@ func TestOwnedShareRowsExposeSourceDatabaseUUID(t *testing.T) {
 func TestTypedRowsKeepContentConfigAndURLsSensitive(t *testing.T) {
 	sensitive := map[string]bool{
 		"url": true, "storage_url": true, "version_storage_url": true,
-		"content": true, "config": true, "line": true,
+		"content": true, "config": true, "line": true, "origin": true, "repositories": true,
 		"required_resources": true, "version_required_resources": true, "references": true,
 	}
 	seen := map[string]bool{}
@@ -140,7 +140,7 @@ func TestApplicationRowsMirrorLiveColumns(t *testing.T) {
 		"dives":           {"id", "title", "owner_name", "status_applies_to_version", "required_resources"},
 		"dive_versions":   {"id", "version", "storage_url", "description", "created_at", "api_version", "required_resources"},
 		"flight":          {"flight_id", "flight_name", "schedule_cron", "current_version", "owner_name"},
-		"flight_versions": {"version_id", "flight_id", "flight_version", "access_token_name", "flight_secret_names", "config", "max_runtime_sec", "instance_type"},
+		"flight_versions": {"version_id", "flight_id", "flight_version", "access_token_name", "flight_secret_names", "config", "max_runtime_sec", "instance_type", "origin"},
 		"flight_runs":     {"run_id", "flight_version", "config", "run_number", "is_scheduled", "status", "exit_code"},
 		"guide":           {"id", "topic", "title", "version", "version_change_comment", "version_external_id", "version_created_at", "references", "content"},
 		"guide_versions":  {"version", "change_comment", "external_id", "created_at"},

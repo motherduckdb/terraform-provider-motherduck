@@ -347,6 +347,29 @@ func TestContractCatalogDataSourceErrors(t *testing.T) {
 			config:    `data "motherduck_compute_usage" "test" {}`,
 			wantError: "MotherDuck query history access required",
 		},
+		"Flight usage needs md_flight_usage": {
+			config:    `data "motherduck_flight_usage" "test" {}`,
+			wantError: "md_flight_usage is not exposed",
+		},
+		"GitHub installations need a current client": {
+			config:    `data "motherduck_github_installations" "test" {}`,
+			wantError: "md_list_github_installations is not exposed",
+		},
+		"invalid GitHub folder": {
+			config: `resource "motherduck_flight_from_github" "test" {
+				name = "daily"
+				github = "acme/app:../daily"
+			}`,
+			wantError: "Invalid MotherDuck Flight GitHub folder",
+		},
+		"Flight usage needs query history access": {
+			configure: func(c *catalogSQL) {
+				c.functions["md_flight_usage"] = true
+				c.rowsErr["SELECT * FROM MD_INFORMATION_SCHEMA.FLIGHT_USAGE ORDER BY end_time, run_id"] = errors.New("Missing permission for query history")
+			},
+			config:    `data "motherduck_flight_usage" "test" {}`,
+			wantError: "MotherDuck query history access required",
+		},
 		"agent usage needs md_agent_usage": {
 			config:    `data "motherduck_agent_usage" "test" {}`,
 			wantError: "md_agent_usage is not exposed by the current MotherDuck SQL session",

@@ -24,6 +24,10 @@ for stable landing or serving tables whose schema belongs in Terraform.
 For a rename that must preserve values, plan a data migration before changing
 the configuration. Give one tool ownership of the table definition.
 
+A table replacement also drops its triggers. This resource does not manage
+triggers. Keep their definitions in your migration scripts and restore them
+after a replacement.
+
 ## Order and constraints
 
 `columns` is a map from column name to DuckDB type, so it does not carry an

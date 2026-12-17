@@ -101,3 +101,52 @@ func TestAgentUsageFillsFinishTimeForBothSchemas(t *testing.T) {
 		t.Fatalf("updated row = %#v, want run_finished_ts copied from end_time", rows[1])
 	}
 }
+
+func TestFlightUsageQueries(t *testing.T) {
+	spec := findSpec(t, "flight_usage")
+	const from = "SELECT * FROM MD_INFORMATION_SCHEMA.FLIGHT_USAGE"
+	const order = " ORDER BY end_time, run_id"
+	if query := buildSpec(t, spec.name, rowsModel{}); query != from+order || spec.requiredFunction != "md_flight_usage" {
+		t.Fatalf("unexpected Flight usage query %q or function %q", query, spec.requiredFunction)
+	}
+	m := rowsModel{
+		Username: types.StringValue("O'Brien"), FlightID: types.StringValue(testUUID),
+		StartTime: types.StringValue("2026-12-01T01:00:00+01:00"), EndTime: types.StringValue("2026-12-02T00:00:00Z"),
+		Limit: types.Int64Value(5), Offset: types.Int64Value(10),
+	}
+	want := from + " WHERE lower(user_name) = lower('O''Brien') AND end_time >= '2026-12-01T00:00:00Z'::TIMESTAMPTZ AND end_time < '2026-12-02T00:00:00Z'::TIMESTAMPTZ AND flight_id = '" + testUUID + "'::UUID" + order + " LIMIT 5 OFFSET 10"
+	if got := buildSpec(t, spec.name, m); got != want {
+		t.Fatalf("got %q, want %q", got, want)
+	}
+	m.FlightID = types.StringValue("bad")
+	if _, err := spec.build(m); err == nil {
+		t.Fatal("invalid resolved Flight ID must fail before SQL")
+	}
+	m.StartTime = m.EndTime
+	if err := spec.validate(m); err == nil || err.attribute != "end_time" {
+		t.Fatalf("empty window error = %v", err)
+	}
+	for _, message := range []string{"Missing permission for query history", "Query History is not available on your plan"} {
+		if summary, ok := spec.permissionError(message); !ok || summary != "MotherDuck query history access required" {
+			t.Fatalf("permission error = %q, %t", summary, ok)
+		}
+	}
+}
+
+func TestGitHubCatalogRows(t *testing.T) {
+	spec := findSpec(t, "github_installations")
+	got := buildSpec(t, spec.name, rowsModel{Limit: types.Int64Value(2), Offset: types.Int64Value(1)})
+	if spec.requiredFunction != "md_list_github_installations" || !strings.HasSuffix(got, "FROM MD_LIST_GITHUB_INSTALLATIONS() ORDER BY installation_id LIMIT 2 OFFSET 1") {
+		t.Fatalf("unexpected installations query %q or function %q", got, spec.requiredFunction)
+	}
+	row := typedRow(t, spec, `[{"installation_id":9007199254740993,"status":"disconnected","repository_selection":null,"repositories":[]}]`)
+	if !row["repository_selection"].IsNull() || row["installation_id"].ValueString() != "9007199254740993" || row["repositories"].ValueString() != "[]" {
+		t.Fatalf("installation lost precision or nulls: %v", row)
+	}
+	versions := findSpec(t, "flight_versions")
+	for _, raw := range []string{`[{"flight_version":1}]`, `[{"flight_version":2,"origin":null}]`} {
+		if !typedRow(t, versions, raw)["origin"].IsNull() {
+			t.Fatalf("expected null origin for %s", raw)
+		}
+	}
+}

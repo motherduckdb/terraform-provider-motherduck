@@ -19,6 +19,11 @@ Manage a Flight's Python definition and optional schedule when Terraform is its
 sole deployment owner. For application packages with previews and promotion,
 use [Blueprints](../guides/blueprints-deployment.md).
 
+For a folder that MotherDuck reads directly from GitHub, use
+[motherduck_flight_from_github](flight_from_github.md) as the sole owner.
+Use [motherduck_flight_usage](../data-sources/flight_usage.md) to track Flight
+hours by run.
+
 ## Definition and execution
 
 `source_code` and `requirements_txt` can read version-controlled files with
@@ -78,7 +83,8 @@ again reactivates the schedule. `schedule_cron = ""` and an omitted
 `schedule_cron` both mean no schedule, and switching between them sends no
 update to MotherDuck.
 
-The provider validates at plan time that `source_code` is 1 to 204,800 bytes,
+The provider checks at plan and apply time that `name` is nonblank,
+that `source_code` is 1 to 204,800 bytes,
 that `requirements_txt` is at most 20,480 bytes, that `instance_type` is a
 MotherDuck size name (`F4`, `F8`, `F16`, or `F32`, case-sensitive, although no
 plan currently offers `F8`), and that
@@ -131,7 +137,7 @@ resource "motherduck_flight" "heartbeat" {
 
 ### Required
 
-- `name` (String) Flight name.
+- `name` (String) Nonblank Flight name.
 - `source_code` (String) Flight source code sent to MotherDuck. Must not be empty and must be at most 204,800 bytes (200 KiB) of UTF-8.
 
 ### Optional

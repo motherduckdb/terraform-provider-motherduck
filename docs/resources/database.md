@@ -11,6 +11,11 @@ Create a database as the SQL identity in `MOTHERDUCK_TOKEN`. Its owner is the
 account that can write its data. Use a separate account when ownership or writer
 compute must be isolated.
 
+MotherDuck creates native databases with DuckDB 2.0 storage. A read-write
+attach can upgrade older storage or a [DuckLake catalog](../guides/data-lake.md).
+Read-only access does not trigger the upgrade. This is a service-side change
+and does not require replacing the Terraform resource.
+
 ## Usage and lifecycle
 
 - Native storage is the default. Select `database_type = "ducklake"` only for a

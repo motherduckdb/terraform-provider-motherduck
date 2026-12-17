@@ -23,6 +23,7 @@ func All() []func() resource.Resource {
 		NewGuideResource,
 		NewGuideGrantResource,
 		NewFlightResource,
+		NewFlightFromGitHubResource,
 		NewFlightGrantResource,
 		NewFlightRunResource,
 	}
