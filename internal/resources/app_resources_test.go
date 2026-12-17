@@ -119,8 +119,9 @@ func TestAppResourceUUIDValidator(t *testing.T) {
 
 func TestAppResourceImportsRejectInvalidUUIDs(t *testing.T) {
 	for name, res := range map[string]resource.Resource{
-		"dive":   NewDiveResource(),
-		"flight": NewFlightResource(),
+		"dive":               NewDiveResource(),
+		"flight":             NewFlightResource(),
+		"flight_from_github": NewFlightFromGitHubResource(),
 	} {
 		t.Run(name, func(t *testing.T) {
 			for _, id := range []string{"not-a-uuid", " 123e4567-e89b-42d3-a456-426614174000", "123e4567-e89b-42d3-a456-426614174000 "} {

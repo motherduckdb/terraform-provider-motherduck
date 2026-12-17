@@ -19,6 +19,11 @@ one landing table.
 To query an existing Iceberg REST catalog instead of creating a lake, register
 it with `database_type = "iceberg"`. See the [database resource](../resources/database.md).
 
+MotherDuck manages the catalog version. New lakes use DuckLake 1.1. Opening
+an older catalog for writes can upgrade it to 1.1. Check that other clients
+can read the newer format before attaching it for writes. Downgrading the
+provider does not reverse a catalog upgrade.
+
 ## Before you start
 
 - Terraform 1.11 or later, because the secret uses write-only arguments.

@@ -210,11 +210,19 @@ func isRefusedTokenExchange(lowerMsg string) bool {
 		(strings.Contains(lowerMsg, "(permission_denied,") || strings.Contains(lowerMsg, "(unauthenticated,"))
 }
 
-// connectionFailureHint explains a boot failure in which the MotherDuck
-// extension could not reach MotherDuck at all. Without it, users tend to
-// replace a working token, which cannot help.
+// A version rejection can be wrapped in a generic connection failure.
+// Check the specific cause before suggesting network troubleshooting.
 func connectionFailureHint(err error) string {
-	if !strings.Contains(strings.ToLower(err.Error()), "could not connect to motherduck") {
+	msg := strings.ToLower(err.Error())
+	switch {
+	case strings.Contains(msg, "your motherduck extension is too new"):
+		return " Use the production MotherDuck extension supported by the target region. Check for an extension override or retry after the rollout completes."
+	case strings.Contains(msg, "your motherduck extension is old and no longer supported"):
+		return " Start a new Terraform process and refresh any preinstalled extension for the provider's embedded DuckDB version."
+	case strings.Contains(msg, "your motherduck extension is running on duckdb") &&
+		(strings.Contains(msg, "which is no longer supported") || strings.Contains(msg, "which is not yet supported")):
+		return " Choose a provider release that embeds a supported DuckDB version. Changing the standalone DuckDB CLI does not change the provider."
+	case !strings.Contains(msg, "could not connect to motherduck"):
 		return ""
 	}
 	return ". Terraform could not reach MotherDuck from this machine. This is a network, proxy, DNS, or TLS problem rather than a token problem, so replacing the token does not help. When the error includes a gRPC msg, it names the step that failed, such as DNS resolution or TLS certificate verification"

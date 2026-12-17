@@ -1,0 +1,71 @@
+---
+page_title: "{{.Name}} {{.Type}} - {{.RenderedProviderName}}"
+subcategory: "Application definitions"
+description: |-
+{{ .Description | plainmarkdown | trimspace | prefixlines "  " }}
+---
+
+# {{.Name}} ({{.Type}})
+
+{{ .Description | trimspace }}
+
+Use Terraform as the only deployment owner of this Flight. For Python supplied
+directly in Terraform, use [motherduck_flight](flight.md). Never declare the
+same Flight in both resources.
+
+## Before you apply
+
+1. Give the MotherDuck GitHub App access to the repository. Check the
+   [organization's installations](../data-sources/github_installations.md).
+   Use a read-write SQL token for the Flight owner.
+2. Commit `main.py` and `flight.metadata.json` in the same folder. The metadata
+   can be an empty JSON object. Include `requirements.txt` and `chart.mmd` if
+   needed. Removing either file clears it on the next sync.
+3. Review the code and pin a commit in `github`. Terraform plans show the
+   folder and settings, without a diff of the remote files. Runs can use the
+   owner's credentials. MotherDuck can publish a check on the source commit.
+
+## Example Usage
+
+{{tffile "examples/resources/motherduck_flight_from_github/resource.tf"}}
+
+## Updates and drift
+
+Change `github` to deploy a different revision in place. A branch or tag is
+resolved at apply time. A push alone does not produce a Terraform change.
+Change `sync_revision` to reread the same ref, for example from a CI run.
+This value does not pin the commit. A rename or other update also reads the
+folder. A sync can keep the current version if the folder is unchanged.
+
+Refresh reads the Flight and its recorded source. A direct edit that creates a
+version without a GitHub origin plans an in-place sync. Inspect the
+[version history](../data-sources/flight_versions.md) before applying it.
+Terraform stores the source location and version metadata. This resource does
+not store the Python files or runtime configuration.
+
+The following options control what MotherDuck copies when syncing. They default
+to false. Turning an option off leaves the deployed values in place.
+
+- `include_config` applies `config`, `secret_names`, `access_token_name`,
+  `max_runtime_sec` and `instance_type` from the metadata. On update, omitted
+  config and secret lists are cleared. Omitted token, runtime and size settings
+  keep their existing values.
+- `include_schedule` applies `schedule_cron`. On update, an empty string
+  disables an active schedule. An omitted key leaves the schedule alone.
+  Review [plan limits](flight.md#plan-limits) before enabling a schedule.
+
+A sync does not start a run. Use [Flight grants](flight_grant.md) to give
+others permission to run it. Destroy deletes the entire Flight, including its
+schedule.
+
+{{ .SchemaMarkdown | trimspace }}
+
+## Import
+
+Import the Flight UUID. Set `github` to the recorded folder with its explicit
+ref. The two include options and `sync_revision` are local to Terraform, so
+setting them after import can cause a sync. Importing an inline Flight and
+applying this resource replaces its source in place. Back up the definition
+first and remove any previous state ownership without destroying the Flight.
+
+{{codefile "shell" "examples/resources/motherduck_flight_from_github/import.sh" | trimspace}}

@@ -1,0 +1,25 @@
+---
+page_title: "{{.Name}} {{.Type}} - {{.RenderedProviderName}}"
+subcategory: "Application definitions"
+description: |-
+{{ .Description | plainmarkdown | trimspace | prefixlines "  " }}
+---
+
+# {{.Name}} ({{.Type}})
+
+{{ .Description | trimspace }}
+
+Check for an active installation and the intended repository before deploying
+a [Flight from GitHub](../resources/flight_from_github.md). The list can be
+empty when the integration is unavailable. This data source cannot install the
+app or change its permissions.
+
+Decode each installation's `repositories` with `jsondecode()`. Repositories
+are sorted by full name. A default branch can be null. Terraform stores these
+names in state even when the output is marked sensitive.
+
+## Example Usage
+
+{{ tffile "examples/data-sources/motherduck_github_installations/data-source.tf" }}
+
+{{ .SchemaMarkdown | trimspace }}

@@ -54,6 +54,7 @@ sql:
     - motherduck_guide
     - motherduck_guide_grant
     - motherduck_flight
+    - motherduck_flight_from_github
     - motherduck_flight_grant
     - motherduck_flight_run
   data_sources:
@@ -76,6 +77,8 @@ sql:
     - motherduck_storage_info
     - motherduck_compute_usage
     - motherduck_agent_usage
+    - motherduck_flight_usage
+    - motherduck_github_installations
     - motherduck_buckets_for_secret
     - motherduck_files
     - motherduck_roles

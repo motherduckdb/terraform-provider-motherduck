@@ -1,0 +1,30 @@
+---
+page_title: "{{.Name}} {{.Type}} - {{.RenderedProviderName}}"
+subcategory: "Identity and compute"
+description: |-
+{{ .Description | plainmarkdown | trimspace | prefixlines "  " }}
+---
+
+# {{.Name}} ({{.Type}})
+
+{{ .Description | trimspace }}
+
+Use a SQL token with query history access on a Business plan. Usage can arrive
+after the run finishes. An organization without published usage can return
+zero rows. For failures and in-progress runs, use
+[motherduck_flight_runs](flight_runs.md).
+
+Set `start_time` and `end_time` to bound the number of rows saved in state.
+A run counts in the window where it finished, including the lower bound and
+excluding the upper bound. A run crossing midnight counts once, even when you
+query consecutive days. Both timestamps need a time zone offset.
+
+Filter by `flight_id` or `username`, or omit both for the organization. Use
+`limit` and `offset` to read one page at a time. Late usage can shift pages.
+Deduplicate by `run_id` when combining repeated exports.
+
+## Example Usage
+
+{{ tffile "examples/data-sources/motherduck_flight_usage/data-source.tf" }}
+
+{{ .SchemaMarkdown | trimspace }}

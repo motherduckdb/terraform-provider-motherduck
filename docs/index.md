@@ -93,7 +93,7 @@ See [runnable projects](guides/examples.md) for complete Terraform roots and
 | Data access | [Share](resources/share.md), [share grant](resources/share_grant.md), [share secure view](resources/share_secure_view.md), [role](resources/role.md), [role grant](resources/role_grant.md) | Publish curated data to accounts and teams, with per-consumer row and column rules |
 | Application access | [Dive grant](resources/dive_grant.md), [Flight grant](resources/flight_grant.md), [Guide grant](resources/guide_grant.md) | Grant one user, role, or organization permission to read content or run a Flight |
 | Storage access and recovery | [Secret](resources/secret.md), [snapshot](resources/snapshot.md) | Configure external storage access and named recovery points |
-| Optional application definitions | [Flight](resources/flight.md), [Dive](resources/dive.md), [Guide](resources/guide.md) | Manage code and content only when Terraform is their sole deployment owner |
+| Optional application definitions | [Flight](resources/flight.md), [Flight from GitHub](resources/flight_from_github.md), [Dive](resources/dive.md), [Guide](resources/guide.md) | Manage code and content only when Terraform is their sole deployment owner |
 
 Terraform provisions structure. Your ingestion or transformation pipeline loads
 and refreshes data. For Python Flights, Dive dashboards, and Guide content, the

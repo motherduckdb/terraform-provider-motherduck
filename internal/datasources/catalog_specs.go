@@ -274,6 +274,15 @@ func rowSpecs() []rowSpec {
 			}
 			return "SELECT * FROM MD_GET_FLIGHT(flight_id := " + sqlbuild.StringLiteral(m.FlightID.ValueString()) + "::UUID)", nil
 		}},
+		{name: "github_installations", description: "Lists the organization's GitHub App installations and the repositories each installation can read. Rows are ordered by installation ID.", requiredFunction: "md_list_github_installations", attrs: []string{"limit", "offset"}, typedRows: []typedRowAttribute{
+			{name: "installation_id", description: "GitHub App installation ID as a decimal string."},
+			{name: "account_login", description: "GitHub user or organization that installed the app."},
+			{name: "status", description: "Installation status, such as `active`, `suspended`, or `disconnected`."},
+			{name: "repository_selection", description: "Whether the installation can read `all` or `selected` repositories. Can be null."},
+			{name: "repositories", description: "JSON array of repositories with `repo_full_name` and nullable `default_branch`. Sensitive because it can list private repositories.", sensitive: true},
+		}, build: func(m rowsModel) (string, error) {
+			return appendRowLimitOffset("SELECT installation_id, account_login, status, repository_selection, list_sort(repositories) AS repositories FROM MD_LIST_GITHUB_INSTALLATIONS() ORDER BY installation_id", m), nil
+		}},
 		{name: "flight_versions", description: "Lists versions for one MotherDuck Flight. MotherDuck returns up to 5,000 versions when `limit` is omitted. Set `limit` and `offset` to page through more. Rows in the returned page are sorted newest version first and include the `instance_type` of each version.", requiredFunction: "md_list_flight_versions", pagingMax: maxUInteger, attrs: []string{"flight_id", "limit", "offset"}, requiredAttrs: []string{"flight_id"}, typedRows: []typedRowAttribute{
 			{name: "version_id", description: "Flight version ID."},
 			{name: "flight_id", description: "Flight ID."},
@@ -284,6 +293,7 @@ func rowSpecs() []rowSpec {
 			{name: "config", description: "JSON object of configuration values for the version. Sensitive because configuration can carry credentials.", sensitive: true},
 			{name: "max_runtime_sec", description: "Maximum run time in seconds."},
 			{name: "instance_type", description: "Instance type the version runs on."},
+			{name: "origin", description: "JSON object with the GitHub repository, path, ref, commit SHA, commit subject and tree SHA under `github`. Null for direct versions and clients without origin metadata. Sensitive because it can identify private code.", sensitive: true},
 		}, postProcess: sortRowsByKeys(newestVersionFirst()...), build: func(m rowsModel) (string, error) {
 			if m.FlightID.IsNull() {
 				return "", fmt.Errorf("flight_id is required")
@@ -426,6 +436,45 @@ func rowSpecs() []rowSpec {
 					query += " WHERE " + strings.Join(filters, " AND ")
 				}
 				return appendRowLimitOffset(query+" ORDER BY start_time, user_name, duckling_id, is_read_scaling", m), nil
+			}},
+		{name: "flight_usage", description: "Reads organization Flight usage from `MD_INFORMATION_SCHEMA.FLIGHT_USAGE`. Each row reports Flight hours for one successful run. Requires query history access. Rows are sorted by finish time and run ID.", requiredFunction: "md_flight_usage", attrs: []string{"flight_id", "username", "start_time", "end_time", "limit", "offset"},
+			attrDescriptions: map[string]string{
+				"username":   "Optional user or service account recorded on the usage row. Matches without regard to case.",
+				"start_time": "Optional RFC 3339 timestamp. Returns only runs that finished at or after this time.",
+				"end_time":   "Optional RFC 3339 timestamp. Returns only runs that finished before this time. Must be later than `start_time` when both are set.",
+			},
+			permissionSummary: "MotherDuck query history access required",
+			permissionMarkers: []string{"missing permission for query history", "query history is not available on your plan"},
+			permissionHint:    "motherduck_flight_usage requires a Business plan and a SQL token with query history access, such as an organization admin's token.",
+			typedRows: []typedRowAttribute{
+				{name: "run_id", description: "Flight run UUID."},
+				{name: "start_time", description: "When the run started."},
+				{name: "end_time", description: "When the run finished."},
+				{name: "user_id", description: "UUID of the user or service account recorded for usage."},
+				{name: "user_name", description: "Name of the user or service account recorded for usage."},
+				{name: "flight_id", description: "Flight UUID."},
+				{name: "flight_name", description: "Flight name."},
+				{name: "flight_size", description: "Runner size, for example `F16`."},
+				{name: "trigger_type", description: "How the run started, either `manual` or `scheduled`."},
+				{name: "flight_hours", description: "Usage in Flight hours as a numeric string. Use `tonumber()` for arithmetic."},
+			},
+			validate: validateUsageWindow("Invalid MotherDuck Flight usage window"),
+			build: func(m rowsModel) (string, error) {
+				filters, err := usageFilters(m, "end_time >= ", "end_time < ")
+				if err != nil {
+					return "", err
+				}
+				if !m.FlightID.IsNull() {
+					if detail, ok := tfvalidators.ValidateUUIDValue(m.FlightID.ValueString(), "flight_id"); !ok {
+						return "", fmt.Errorf("%s", detail)
+					}
+					filters = append(filters, "flight_id = "+sqlbuild.StringLiteral(m.FlightID.ValueString())+"::UUID")
+				}
+				query := "SELECT * FROM MD_INFORMATION_SCHEMA.FLIGHT_USAGE"
+				if len(filters) > 0 {
+					query += " WHERE " + strings.Join(filters, " AND ")
+				}
+				return appendRowLimitOffset(query+" ORDER BY end_time, run_id", m), nil
 			}},
 		{name: "agent_usage", description: "Reads agent usage for the organization from `MD_INFORMATION_SCHEMA.AGENT_USAGE`. Each row covers one agent run, which is one turn of a MotherDuck agent chat, and reports the AI units it used. Requires a Business plan and query history access, which organization admins have. Rows are sorted by run finish time, session ID, and run sequence. Set `start_time` to bound long histories.", requiredFunction: "md_agent_usage", attrs: []string{"username", "start_time", "end_time", "limit", "offset"},
 			attrDescriptions: map[string]string{

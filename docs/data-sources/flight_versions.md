@@ -52,4 +52,5 @@ Read-Only:
 - `flight_version` (String) Flight version number.
 - `instance_type` (String) Instance type the version runs on.
 - `max_runtime_sec` (String) Maximum run time in seconds.
+- `origin` (String, Sensitive) JSON object with the GitHub repository, path, ref, commit SHA, commit subject and tree SHA under `github`. Null for direct versions and clients without origin metadata. Sensitive because it can identify private code.
 - `version_id` (String) Flight version ID.

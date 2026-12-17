@@ -4,6 +4,10 @@ Each release has a versioned notes file under `release-notes/`, which is also th
 body of the matching [GitHub release](https://github.com/motherduckdb/terraform-provider-motherduck/releases).
 This index lists the headline change for every release.
 
+## v0.4.7
+
+Deploy a Flight from a GitHub folder, inspect the source of each version and track Flight hours by run. Flight refresh also keeps state when a catalog dependency is missing. See [what changed and how to upgrade](release-notes/v0.4.7.md).
+
 ## v0.4.6
 
 Manage Guide grants, page through Flight runs on the server, and check a SQL identity before creating a warehouse. The provider embeds DuckDB 2.0.1 and finds secrets stored by either DuckDB generation. See [what changed and how to upgrade](release-notes/v0.4.6.md).

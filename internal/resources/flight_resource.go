@@ -14,6 +14,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-framework/types"
+	"github.com/motherduckdb/terraform-provider-motherduck/internal/providerctx"
 	"github.com/motherduckdb/terraform-provider-motherduck/internal/retry"
 	"github.com/motherduckdb/terraform-provider-motherduck/internal/sqlbuild"
 	"github.com/motherduckdb/terraform-provider-motherduck/internal/sqlfunc"
@@ -59,7 +60,8 @@ func (r *flightResource) Schema(ctx context.Context, req resource.SchemaRequest,
 			},
 			"name": schema.StringAttribute{
 				Required:            true,
-				MarkdownDescription: "Flight name.",
+				MarkdownDescription: "Nonblank Flight name.",
+				Validators:          []validator.String{tfvalidators.StringLength("MotherDuck Flight name", 1, 0)},
 			},
 			"source_code": schema.StringAttribute{
 				Required:            true,
@@ -141,7 +143,8 @@ func (r *flightResource) Create(ctx context.Context, req resource.CreateRequest,
 	if !r.sqlFunctionAvailable(ctx, client, &resp.Diagnostics, "md_create_flight", "motherduck_flight") {
 		return
 	}
-	if !r.sqlFunctionAvailable(ctx, client, &resp.Diagnostics, "md_get_flight", "motherduck_flight") {
+	if !r.sqlFunctionAvailable(ctx, client, &resp.Diagnostics, "md_get_flight", "motherduck_flight") ||
+		!r.sqlFunctionAvailable(ctx, client, &resp.Diagnostics, "md_get_flight_version", "motherduck_flight") {
 		return
 	}
 	var plan flightModel
@@ -183,8 +186,10 @@ func (r *flightResource) Read(ctx context.Context, req resource.ReadRequest, res
 		return
 	}
 	found := r.readFlight(ctx, &state, &resp.Diagnostics)
-	if !found && !resp.Diagnostics.HasError() {
-		resp.State.RemoveResource(ctx)
+	if !found {
+		if !resp.Diagnostics.HasError() {
+			resp.State.RemoveResource(ctx)
+		}
 		return
 	}
 	resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
@@ -199,7 +204,8 @@ func (r *flightResource) Update(ctx context.Context, req resource.UpdateRequest,
 	if !r.sqlFunctionAvailable(ctx, client, &resp.Diagnostics, "md_update_flight", "motherduck_flight") {
 		return
 	}
-	if !r.sqlFunctionAvailable(ctx, client, &resp.Diagnostics, "md_get_flight", "motherduck_flight") {
+	if !r.sqlFunctionAvailable(ctx, client, &resp.Diagnostics, "md_get_flight", "motherduck_flight") ||
+		!r.sqlFunctionAvailable(ctx, client, &resp.Diagnostics, "md_get_flight_version", "motherduck_flight") {
 		return
 	}
 	var plan, state flightModel
@@ -234,23 +240,36 @@ func (r *flightResource) Update(ctx context.Context, req resource.UpdateRequest,
 }
 
 func (r *flightResource) Delete(ctx context.Context, req resource.DeleteRequest, resp *resource.DeleteResponse) {
-	ctx = sqlfunc.WithCache(ctx)
+	r.deleteFlight(ctx, req, resp, "motherduck_flight")
+}
+
+func (r *baseResource) deleteFlight(ctx context.Context, req resource.DeleteRequest, resp *resource.DeleteResponse, resourceName string) {
+	var id types.String
+	resp.Diagnostics.Append(req.State.GetAttribute(ctx, path.Root("id"), &id)...)
+	if resp.Diagnostics.HasError() || !validateUUIDString(id.ValueString(), "Flight ID", &resp.Diagnostics) {
+		return
+	}
 	client := r.sql(ctx, &resp.Diagnostics)
-	if client == nil {
+	if client == nil || !r.sqlFunctionAvailable(ctx, client, &resp.Diagnostics, "md_delete_flight", resourceName) {
 		return
 	}
-	if !r.sqlFunctionAvailable(ctx, client, &resp.Diagnostics, "md_delete_flight", "motherduck_flight") {
-		return
-	}
-	var state flightModel
-	resp.Diagnostics.Append(req.State.Get(ctx, &state)...)
-	if resp.Diagnostics.HasError() {
-		return
-	}
-	query := "CALL MD_DELETE_FLIGHT(flight_id := " + sqlbuild.StringLiteral(state.ID.ValueString()) + "::UUID)"
-	if err := retry.SQL(ctx, func() error { return client.Exec(ctx, query) }); err != nil && !isNotFound(err) {
+	query := "CALL MD_DELETE_FLIGHT(flight_id := " + sqlbuild.StringLiteral(id.ValueString()) + "::UUID)"
+	if err := retry.SQL(ctx, func() error { return client.Exec(ctx, query) }); err != nil && !flightMissing(err, id.ValueString()) {
 		resp.Diagnostics.AddError("Unable to delete MotherDuck Flight", err.Error())
 	}
+}
+
+// A missing function or catalog can also produce a not-found error. Only
+// forget the Flight when the error identifies this Flight.
+func flightMissing(err error, id string) bool {
+	if !isNotFound(err) {
+		return false
+	}
+	message := strings.ToLower(withoutSQLContext(err.Error()))
+	id = strings.ToLower(id)
+	return strings.Contains(message, `flight "`+id+`" not found`) ||
+		strings.Contains(message, "flight '"+id+"' not found") ||
+		strings.Contains(message, "flight with id '"+id+"' does not exist")
 }
 
 func (r *flightResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
@@ -268,13 +287,23 @@ func (r *flightResource) readFlight(ctx context.Context, model *flightModel, dia
 	if !r.sqlFunctionAvailable(ctx, client, diags, "md_get_flight_version", "motherduck_flight") {
 		return false
 	}
+	if !readFlightSummary(ctx, client, model, diags) {
+		return false
+	}
+	if !model.CurrentVersion.IsNull() {
+		r.readFlightVersion(ctx, model, model.CurrentVersion.ValueInt64(), diags)
+	}
+	return !diags.HasError()
+}
+
+func readFlightSummary(ctx context.Context, client providerctx.SQLClient, model *flightModel, diags *diag.Diagnostics) bool {
 	var name, schedule, scheduleStatus, status, created, updated, owner stdsql.NullString
 	var currentVersion stdsql.NullInt64
 	query := "SELECT flight_name, schedule_cron, schedule_status, status, current_version, created_at::VARCHAR, updated_at::VARCHAR, owner_name FROM MD_GET_FLIGHT(flight_id := " + sqlbuild.StringLiteral(model.ID.ValueString()) + "::UUID)"
 	err := retry.SQL(ctx, func() error {
 		return client.QueryRow(ctx, query).Scan(&name, &schedule, &scheduleStatus, &status, &currentVersion, &created, &updated, &owner)
 	})
-	if errors.Is(err, stdsql.ErrNoRows) || isNotFound(err) {
+	if errors.Is(err, stdsql.ErrNoRows) || flightMissing(err, model.ID.ValueString()) {
 		return false
 	}
 	if err != nil {
@@ -293,10 +322,7 @@ func (r *flightResource) readFlight(ctx context.Context, model *flightModel, dia
 	}
 	model.CreatedAt = nullString(created)
 	model.UpdatedAt = nullString(updated)
-	if currentVersion.Valid {
-		r.readFlightVersion(ctx, model, currentVersion.Int64, diags)
-	}
-	return !diags.HasError()
+	return true
 }
 
 // flightScheduleCronFromLive maps the live schedule. Clearing a schedule
@@ -460,7 +486,35 @@ func (v flightInstanceTypeValidator) ValidateString(ctx context.Context, req val
 	resp.Diagnostics.AddAttributeError(req.Path, "Invalid MotherDuck Flight instance type", fmt.Sprintf("Flight instance_type %q is not a MotherDuck instance size. Use F4, F16, or F32. Sizes are case-sensitive.", req.ConfigValue.ValueString()))
 }
 
+// Repeat the schema checks for values Terraform could not resolve at plan time.
+func validateResolvedFlight(ctx context.Context, model *flightModel, diags *diag.Diagnostics) {
+	for _, field := range []struct {
+		name  string
+		value types.String
+		check validator.String
+	}{
+		{"name", model.Name, tfvalidators.StringLength("MotherDuck Flight name", 1, 0)},
+		{"source_code", model.SourceCode, flightContentBytes("MotherDuck Flight source code", 1, flightMaxSourceCodeBytes)},
+		{"requirements_txt", model.RequirementsTxt, flightContentBytes("MotherDuck Flight requirements", 0, flightMaxRequirementsBytes)},
+		{"instance_type", model.InstanceType, flightInstanceTypeValidator{}},
+	} {
+		var resp validator.StringResponse
+		field.check.ValidateString(ctx, validator.StringRequest{Path: path.Root(field.name), ConfigValue: field.value}, &resp)
+		diags.Append(resp.Diagnostics...)
+	}
+	var config validator.MapResponse
+	flightConfigMapValidator{}.ValidateMap(ctx, validator.MapRequest{Path: path.Root("config"), ConfigValue: model.Config}, &config)
+	diags.Append(config.Diagnostics...)
+	var runtime validator.Int64Response
+	tfvalidators.Int64Range("MotherDuck Flight maximum runtime", 0, 4294967295).ValidateInt64(ctx, validator.Int64Request{Path: path.Root("max_runtime_sec"), ConfigValue: model.MaxRuntimeSec}, &runtime)
+	diags.Append(runtime.Diagnostics...)
+}
+
 func flightCreateArgs(ctx context.Context, model *flightModel, diags *diag.Diagnostics) (map[string]string, bool) {
+	validateResolvedFlight(ctx, model, diags)
+	if diags.HasError() {
+		return nil, false
+	}
 	args := map[string]string{}
 	args["name"] = sqlbuild.StringLiteral(model.Name.ValueString())
 	args["source_code"] = sqlbuild.StringLiteral(model.SourceCode.ValueString())
@@ -493,6 +547,10 @@ func flightCreateArgs(ctx context.Context, model *flightModel, diags *diag.Diagn
 }
 
 func flightUpdateArgs(ctx context.Context, plan, state *flightModel, diags *diag.Diagnostics) (map[string]string, bool) {
+	validateResolvedFlight(ctx, plan, diags)
+	if diags.HasError() {
+		return nil, false
+	}
 	args := map[string]string{}
 	if !plan.Name.Equal(state.Name) {
 		args["name"] = sqlbuild.StringLiteral(plan.Name.ValueString())

@@ -225,3 +225,33 @@ func TestFlightCreateArgsOmitsUnsetInstanceType(t *testing.T) {
 		}
 	}
 }
+
+func TestFlightRejectsInvalidResolvedArguments(t *testing.T) {
+	ctx := t.Context()
+	config, d := types.MapValueFrom(ctx, types.StringType, map[string]string{"MOTHERDUCK_HOST": "reserved"})
+	if d.HasError() {
+		t.Fatal(d)
+	}
+	for field, change := range map[string]func(*flightModel){
+		"name":   func(m *flightModel) { m.Name = types.StringValue("") },
+		"source": func(m *flightModel) { m.SourceCode = types.StringValue("") },
+		"requirements": func(m *flightModel) {
+			m.RequirementsTxt = types.StringValue(strings.Repeat("x", flightMaxRequirementsBytes+1))
+		},
+		"config":  func(m *flightModel) { m.Config = config },
+		"size":    func(m *flightModel) { m.InstanceType = types.StringValue("F42") },
+		"runtime": func(m *flightModel) { m.MaxRuntimeSec = types.Int64Value(-1) },
+	} {
+		t.Run(field, func(t *testing.T) {
+			plan := plannedFlight()
+			change(plan)
+			var create, update diag.Diagnostics
+			if _, ok := flightCreateArgs(ctx, plan, &create); ok || !create.HasError() {
+				t.Fatal("create accepted invalid argument")
+			}
+			if _, ok := flightUpdateArgs(ctx, plan, plannedFlight(), &update); ok || !update.HasError() {
+				t.Fatal("update accepted invalid argument")
+			}
+		})
+	}
+}
