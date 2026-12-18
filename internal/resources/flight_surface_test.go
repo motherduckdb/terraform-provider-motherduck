@@ -170,10 +170,13 @@ func TestFlightRunMissing(t *testing.T) {
 		{"run missing", &duckdb.Error{Type: duckdb.ErrorTypeInvalidInput, Msg: `Invalid Input Error: Run 7 does not exist for Flight "x"`}, true},
 		{"flight missing", fmt.Errorf("wrapped: %w", &duckdb.Error{Type: duckdb.ErrorTypeIO, Msg: "IO Error: Flight not found"}), true},
 		{"permission", &duckdb.Error{Type: duckdb.ErrorTypeInvalidInput, Msg: "Invalid Input Error: permission denied"}, false},
+		{"other run", &duckdb.Error{Type: duckdb.ErrorTypeCatalog, Msg: "Catalog Error: Run 8 does not exist"}, false},
+		{"other flight", &duckdb.Error{Type: duckdb.ErrorTypeCatalog, Msg: `Catalog Error: Flight "other" not found`}, false},
+		{"missing function", &duckdb.Error{Type: duckdb.ErrorTypeCatalog, Msg: "Catalog Error: Table Function with name md_get_flight_run does not exist!"}, false},
 		{"not duckdb", errors.New("does not exist"), false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			if got := flightRunMissing(tc.err); got != tc.want {
+			if got := flightRunMissing(tc.err, "x", 7); got != tc.want {
 				t.Fatalf("flightRunMissing(%v) = %t, want %t", tc.err, got, tc.want)
 			}
 		})

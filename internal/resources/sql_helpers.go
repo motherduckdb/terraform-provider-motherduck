@@ -255,6 +255,9 @@ func relationExists(ctx context.Context, r interface {
 	var exists bool
 	err := retry.SQL(ctx, func() error {
 		if err := client.AttachDatabase(ctx, database); err != nil {
+			if missingAttachTarget(err, database) {
+				return nil
+			}
 			return err
 		}
 		// DuckDB resolves identifiers by folding ASCII letters, but the
@@ -265,9 +268,6 @@ func relationExists(ctx context.Context, r interface {
 		exists = queryErr == nil && matchCatalogRow(rows, database, schemaName, name) >= 0
 		return queryErr
 	})
-	if err != nil && isNotFoundFor(err, database, schemaName, name) {
-		return false
-	}
 	if err != nil {
 		diags.AddError("Unable to read MotherDuck relation", err.Error())
 		return false
@@ -292,7 +292,7 @@ func dropRelation(ctx context.Context, r interface {
 		return
 	}
 	if err := client.AttachDatabase(ctx, database.ValueString()); err != nil {
-		if isNotFound(err) {
+		if missingAttachTarget(err, database.ValueString()) {
 			return
 		}
 		diags.AddError("Unable to attach MotherDuck database", err.Error())

@@ -208,7 +208,7 @@ func (r *secretResource) Delete(ctx context.Context, req resource.DeleteRequest,
 		return
 	}
 	query := "DROP SECRET IF EXISTS " + sqlbuild.QuoteIdentifier(state.Name.ValueString()) + " FROM motherduck"
-	if err := retry.SQL(ctx, func() error { return client.Exec(ctx, query) }); err != nil && !isSecretAlreadyDropped(err) {
+	if err := retry.SQL(ctx, func() error { return client.Exec(ctx, query) }); err != nil && !isSecretAlreadyDropped(err, state.Name.ValueString()) {
 		resp.Diagnostics.AddError("Unable to drop MotherDuck secret", err.Error())
 	}
 }
@@ -217,8 +217,15 @@ func (r *secretResource) Delete(ctx context.Context, req resource.DeleteRequest,
 // missing secret as invalid input ("Failed to remove non-existent secret"),
 // not as a catalog error, and some storage backends report it even with IF
 // EXISTS.
-func isSecretAlreadyDropped(err error) bool {
-	return isNotFound(err) || strings.Contains(strings.ToLower(err.Error()), "non-existent")
+func isSecretAlreadyDropped(err error, name string) bool {
+	if missingCatalogObject(err, "secret", name) {
+		return true
+	}
+	message := strings.TrimSuffix(withoutSQLContext(err.Error()), "!")
+	const absent = "Invalid Input Error: Failed to remove non-existent secret"
+	return message == absent ||
+		catalogNamesEqual(message, absent+" with name "+sqlbuild.QuoteIdentifier(name)) ||
+		catalogNamesEqual(message, absent+" with name "+sqlbuild.StringLiteral(name))
 }
 
 func (r *secretResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {

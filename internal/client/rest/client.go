@@ -267,6 +267,16 @@ func (c *Client) ListTokens(ctx context.Context, username string) ([]Token, erro
 		if err := c.do(ctx, http.MethodGet, path, nil, &out); err != nil {
 			return nil, "", err
 		}
+		// Refresh treats absence from the complete inventory as deletion.
+		// Only an explicit array of identifiable rows can establish absence.
+		if out.Tokens == nil {
+			return nil, "", errors.New("decoding MotherDuck API response: expected a tokens array")
+		}
+		for _, token := range out.Tokens {
+			if token.ID == "" || strings.TrimSpace(token.ID) != token.ID {
+				return nil, "", errors.New("decoding MotherDuck API response: missing or malformed token ID")
+			}
+		}
 		return out.Tokens, out.nextCursor(), nil
 	})
 }

@@ -168,3 +168,64 @@ resource "motherduck_table" "test" {
 		},
 	})
 }
+
+type deferredColumnSQL struct{ *contractSQL }
+
+func (c *deferredColumnSQL) Exec(ctx context.Context, query string, args ...any) error {
+	if query != `ALTER TABLE "contract_database"."app"."facts" ADD COLUMN "score" INTEGER` {
+		return c.contractSQL.Exec(ctx, query, args...)
+	}
+	c.record("exec", query, args...)
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if !c.tableExists || c.tableColumns["score"] != "" {
+		return errors.New("unexpected column addition")
+	}
+	c.tableColumns["score"] = "INTEGER"
+	return nil
+}
+
+// An unknown type for a new column cannot change any existing type. A
+// replacement would drop the rows before Terraform even resolved the input.
+func TestContractTableDeferredColumnTypes(t *testing.T) {
+	client := &deferredColumnSQL{newContractSQL()}
+	initial := contractProviderConfig("http://127.0.0.1") + `
+resource "motherduck_table" "test" {
+  database = "contract_database"
+  schema   = "app"
+  name     = "facts"
+  columns  = { id = "INTEGER", label = "VARCHAR" }
+}
+`
+	withType := initial + `
+resource "terraform_data" "type" {
+  input = "INTEGER"
+}
+`
+	resource.UnitTest(t, resource.TestCase{
+		ProtoV6ProviderFactories: contractProviderFactories(client),
+		CheckDestroy: func(*terraform.State) error {
+			if client.countCalls(`exec CREATE TABLE "contract_database"."app"."facts" ("id" INTEGER, "label" VARCHAR)`) != 1 ||
+				client.countCalls(`exec ALTER TABLE "contract_database"."app"."facts" ADD COLUMN "score" INTEGER`) != 1 {
+				return errors.New("expected exactly one table creation and one column addition")
+			}
+			return nil
+		},
+		Steps: []resource.TestStep{
+			{Config: initial},
+			{
+				Config:   strings.Replace(withType, `id = "INTEGER"`, `id = terraform_data.type.output`, 1),
+				PlanOnly: true, ExpectError: regexp.MustCompile("Unable to compare MotherDuck table column types"),
+			},
+			{Config: initial, ConfigPlanChecks: resource.ConfigPlanChecks{PreApply: []plancheck.PlanCheck{plancheck.ExpectEmptyPlan()}}},
+			{
+				Config: strings.Replace(withType, `label = "VARCHAR"`, `label = "VARCHAR", score = terraform_data.type.output`, 1),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply:             []plancheck.PlanCheck{plancheck.ExpectResourceAction("motherduck_table.test", plancheck.ResourceActionUpdate)},
+					PostApplyPostRefresh: []plancheck.PlanCheck{plancheck.ExpectEmptyPlan()},
+				},
+				Check: resource.TestCheckResourceAttr("motherduck_table.test", "columns.score", "INTEGER"),
+			},
+		},
+	})
+}

@@ -98,10 +98,6 @@ func (r *schemaResource) Read(ctx context.Context, req resource.ReadRequest, res
 		exists, existsErr = schemaExists(ctx, client, state.Database.ValueString(), state.Name.ValueString())
 		return existsErr
 	})
-	if err != nil && isNotFoundFor(err, state.Database.ValueString(), state.Name.ValueString()) {
-		resp.State.RemoveResource(ctx)
-		return
-	}
 	if err != nil {
 		resp.Diagnostics.AddError("Unable to read MotherDuck schema", err.Error())
 		return
@@ -116,6 +112,9 @@ func (r *schemaResource) Read(ctx context.Context, req resource.ReadRequest, res
 // fetches candidates and matchCatalogRow picks the schema DDL would resolve.
 func schemaExists(ctx context.Context, client providerctx.SQLClient, database, name string) (bool, error) {
 	if err := client.AttachDatabase(ctx, database); err != nil {
+		if missingAttachTarget(err, database) {
+			return false, nil
+		}
 		return false, err
 	}
 	rows, err := queryCatalogRows(ctx, client, []string{"catalog_name", "schema_name"},
@@ -148,7 +147,7 @@ func (r *schemaResource) Delete(ctx context.Context, req resource.DeleteRequest,
 		return
 	}
 	if err := client.AttachDatabase(ctx, state.Database.ValueString()); err != nil {
-		if isNotFound(err) {
+		if missingAttachTarget(err, state.Database.ValueString()) {
 			return
 		}
 		resp.Diagnostics.AddError("Unable to attach MotherDuck database", err.Error())

@@ -159,7 +159,7 @@ func (r *roleResource) readRole(ctx context.Context, model *roleModel, diags *di
 	if err != nil {
 		// SHOW ALL ROLES lists every role, so only a not-found error that names
 		// this role means it is gone. Anything else must keep the state.
-		if isNotFoundFor(err, model.Name.ValueString()) {
+		if missingCatalogObject(err, "role", model.Name.ValueString()) {
 			return false
 		}
 		if mdsql.IsUnsupportedCommand(err) {
@@ -367,7 +367,9 @@ func (r *roleGrantResource) Delete(ctx context.Context, req resource.DeleteReque
 		return
 	}
 	query := roleGrantStatement("REVOKE", state.RoleName.ValueString(), "FROM", state.GranteeType.ValueString(), state.GranteeName.ValueString())
-	if err := retry.SQL(ctx, func() error { return client.Exec(ctx, query) }); err != nil && !isNotFound(err) {
+	if err := retry.SQL(ctx, func() error { return client.Exec(ctx, query) }); err != nil &&
+		!missingCatalogObject(err, "role", state.RoleName.ValueString()) &&
+		!missingCatalogObject(err, state.GranteeType.ValueString(), state.GranteeName.ValueString()) {
 		resp.Diagnostics.AddError("Unable to revoke MotherDuck role", rolePermissionErrorDetail(err, roleAssignmentErrorDetail(err, true)))
 	}
 }
@@ -407,7 +409,7 @@ func (r *roleGrantResource) readRoleGrant(ctx context.Context, model *roleGrantM
 	query := showRolesToStatement(model.GranteeType.ValueString(), model.GranteeName.ValueString())
 	rows, err := showRows(ctx, client, query)
 	if err != nil {
-		if isNotFoundFor(err, model.GranteeName.ValueString()) {
+		if missingCatalogObject(err, model.GranteeType.ValueString(), model.GranteeName.ValueString()) {
 			return false
 		}
 		if mdsql.IsUnsupportedCommand(err) {

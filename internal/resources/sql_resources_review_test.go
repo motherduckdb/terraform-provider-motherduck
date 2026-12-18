@@ -8,9 +8,11 @@ import (
 	"strings"
 	"testing"
 
+	duckdb "github.com/duckdb/duckdb-go/v2"
 	timeouts "github.com/hashicorp/terraform-plugin-framework-timeouts/resource/timeouts"
 	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
+	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/tfsdk"
 	"github.com/hashicorp/terraform-plugin-framework/types"
@@ -114,7 +116,12 @@ func TestSecretCreateFindsLowercasedName(t *testing.T) {
 
 func TestSecretDeleteToleratesMissingSecret(t *testing.T) {
 	ctx := t.Context()
-	for _, execErr := range []error{nil, errors.New("Invalid Input Error: Failed to remove non-existent secret with name 'tf_gone'")} {
+	for _, execErr := range []error{
+		nil,
+		errors.New("Invalid Input Error: Failed to remove non-existent secret with name 'tf_gone'"),
+		errors.New(`Invalid Input Error: Failed to remove non-existent secret with name "TF_GONE"`),
+		&duckdb.Error{Type: duckdb.ErrorTypeCatalog, Msg: `Catalog Error: Secret with name "tf_gone" not found`},
+	} {
 		client := &scriptedSQLClient{execErr: execErr}
 		r := &secretResource{baseResource: baseResource{provider: &providerctx.Context{SQL: client}}}
 		state := emptyResourceState(ctx, t, r)
@@ -199,27 +206,45 @@ func TestSnapshotReadFollowsIDAcrossRename(t *testing.T) {
 
 func TestSnapshotReadFallsBackToNameWhenIDIsMissing(t *testing.T) {
 	ctx := t.Context()
-	client := &scriptedSQLClient{row: func(query string, args []any) mdsql.RowScanner {
-		if strings.Contains(query, "snapshot_name = ?") && args[1] == "before" {
-			return scriptedRow{values: []any{"replacement-id", "2026-09-19", 1}}
-		}
-		return scriptedRow{err: stdsql.ErrNoRows}
-	}}
-	r := &snapshotResource{baseResource: baseResource{provider: &providerctx.Context{SQL: client}}}
-	state := snapshotStateForTest(ctx, t, r, snapshotModel{
-		ID: types.StringValue("expired-id"), Database: types.StringValue("db"), Name: types.StringValue("before"), CreatedTS: types.StringValue("2026-09-18"),
-	})
-	resp := resource.ReadResponse{State: state}
-	r.Read(ctx, resource.ReadRequest{State: state}, &resp)
-	if resp.Diagnostics.HasError() {
-		t.Fatal(resp.Diagnostics)
-	}
-	var got snapshotModel
-	if d := resp.State.Get(ctx, &got); d.HasError() {
-		t.Fatal(d)
-	}
-	if got.ID.ValueString() != "replacement-id" {
-		t.Fatalf("id = %q, want name lookup result", got.ID.ValueString())
+	for _, tc := range []struct {
+		name     string
+		id       types.String
+		conflict bool
+	}{
+		{"missing ID", types.StringNull(), false},
+		{"same ID", types.StringValue("replacement-id"), false},
+		{"reused name", types.StringValue("expired-id"), true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			client := &scriptedSQLClient{row: func(query string, args []any) mdsql.RowScanner {
+				if strings.Contains(query, "snapshot_name = ?") && args[1] == "before" {
+					return scriptedRow{values: []any{"replacement-id", "2026-09-19", 1}}
+				}
+				return scriptedRow{err: stdsql.ErrNoRows}
+			}}
+			r := &snapshotResource{baseResource: baseResource{provider: &providerctx.Context{SQL: client}}}
+			state := snapshotStateForTest(ctx, t, r, snapshotModel{
+				ID: tc.id, Database: types.StringValue("db"), Name: types.StringValue("before"), CreatedTS: types.StringValue("2026-09-18"),
+			})
+			resp := resource.ReadResponse{State: state}
+			r.Read(ctx, resource.ReadRequest{State: state}, &resp)
+			if tc.conflict {
+				if !resp.Diagnostics.HasError() || resp.Diagnostics.Errors()[0].Summary() != "MotherDuck snapshot identity changed" || !resp.State.Raw.Equal(state.Raw) {
+					t.Fatalf("reused name must preserve the original identity and fail refresh: %v", resp.Diagnostics)
+				}
+				return
+			}
+			if resp.Diagnostics.HasError() {
+				t.Fatal(resp.Diagnostics)
+			}
+			var got snapshotModel
+			if d := resp.State.Get(ctx, &got); d.HasError() {
+				t.Fatal(d)
+			}
+			if got.ID.ValueString() != "replacement-id" {
+				t.Fatalf("id = %q, want name lookup result", got.ID.ValueString())
+			}
+		})
 	}
 }
 
@@ -278,5 +303,54 @@ func TestTableColumnMapsEquivalentOnlyIgnoresAliasesAndKeywordCase(t *testing.T)
 	var diags diag.Diagnostics
 	if tableColumnMapsEquivalent(ctx, client, columns("mood"), columns("MOOD2"), &diags) || !diags.HasError() {
 		t.Error("an unresolvable type must not be treated as equivalent")
+	}
+}
+
+func TestGrantDeleteRequiresMissingTarget(t *testing.T) {
+	for name, tc := range map[string]struct {
+		message string
+		wantErr bool
+	}{
+		"same name as a dependency": {`Catalog Error: Table with name svc does not exist!`, true},
+		"missing dependency":        {"Catalog Error: Table with name other does not exist!", true},
+		"identifier in SQL excerpt": {"Catalog Error: Table not found\nLINE 1: REVOKE ROLE readers FROM USER svc", true},
+		"missing user":              {`Catalog Error: User "svc" not found`, false},
+		"another user":              {`Catalog Error: User "other" not found`, true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			client := &scriptedSQLClient{execErr: &duckdb.Error{Type: duckdb.ErrorTypeCatalog, Msg: tc.message}}
+			base := baseResource{provider: &providerctx.Context{SQL: client}}
+			for _, r := range []resource.Resource{&roleGrantResource{base}, &shareGrantResource{base}} {
+				state := emptyResourceState(t.Context(), t, r)
+				var model any = roleGrantModel{RoleName: types.StringValue("readers"), GranteeType: types.StringValue("user"), GranteeName: types.StringValue("svc")}
+				if _, ok := r.(*shareGrantResource); ok {
+					model = shareGrantModel{Share: types.StringValue("orders"), GranteeType: types.StringValue("user"), Username: types.StringValue("svc")}
+				}
+				if d := state.Set(t.Context(), model); d.HasError() {
+					t.Fatal(d)
+				}
+				resp := resource.DeleteResponse{State: state}
+				r.Delete(t.Context(), resource.DeleteRequest{State: state}, &resp)
+				if resp.Diagnostics.HasError() != tc.wantErr {
+					t.Errorf("%T diagnostics: %v, want err=%t", r, resp.Diagnostics, tc.wantErr)
+				}
+			}
+		})
+	}
+}
+
+func TestSecretDeleteRequiresMissingTarget(t *testing.T) {
+	for _, message := range []string{"Catalog Error: Table with name other does not exist!", "Invalid Input Error: Failed to remove non-existent secret with name 'other'", "Invalid Input Error: non-existent storage backend"} {
+		client := &scriptedSQLClient{execErr: &duckdb.Error{Type: duckdb.ErrorTypeCatalog, Msg: message}}
+		r := &secretResource{baseResource: baseResource{provider: &providerctx.Context{SQL: client}}}
+		state := emptyResourceState(t.Context(), t, r)
+		if d := state.SetAttribute(t.Context(), path.Root("name"), "tf_gone"); d.HasError() {
+			t.Fatal(d)
+		}
+		resp := resource.DeleteResponse{State: state}
+		r.Delete(t.Context(), resource.DeleteRequest{State: state}, &resp)
+		if !resp.Diagnostics.HasError() {
+			t.Errorf("treated unrelated error as a dropped secret: %s", message)
+		}
 	}
 }

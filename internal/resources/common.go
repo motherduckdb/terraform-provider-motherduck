@@ -282,6 +282,39 @@ func withoutSQLContext(msg string) string {
 	return strings.TrimSpace(msg)
 }
 
+// A missing dependency can carry the target in its SQL excerpt. Compare
+// the catalog error itself with the expected kind and complete identifier.
+func missingCatalogObject(err error, kind, name string) bool {
+	var duckErr *duckdb.Error
+	if !errors.As(err, &duckErr) || duckErr.Type != duckdb.ErrorTypeCatalog || name == "" {
+		return false
+	}
+	message := strings.TrimSuffix(withoutSQLContext(duckErr.Msg), "!")
+	message = strings.TrimPrefix(message, "Catalog Error: ")
+	equal := strings.EqualFold
+	if kind == "secret" {
+		equal = catalogNamesEqual
+	}
+	for _, spelling := range []string{name, sqlbuild.QuoteIdentifier(name), sqlbuild.StringLiteral(name)} {
+		if equal(message, "no "+kind+" named "+spelling+" found") ||
+			equal(message, kind+" "+spelling+" not found") ||
+			equal(message, kind+" "+spelling+" does not exist") ||
+			equal(message, kind+" with name "+spelling+" not found") ||
+			equal(message, kind+" with name "+spelling+" does not exist") {
+			return true
+		}
+	}
+	return false
+}
+
+func missingAttachTarget(err error, database string) bool {
+	return missingCatalogObject(err, "database/share", database) || missingCatalogObject(err, "database", database)
+}
+
+func missingShare(err error, share string) bool {
+	return missingCatalogObject(err, "database share", share) || missingCatalogObject(err, "share", share)
+}
+
 // isDatabaseGone reports whether a DROP inside database failed only because
 // the database itself no longer exists. A connection that attached the
 // database before another operation dropped it binds the statement and then
@@ -320,7 +353,7 @@ func isNotFoundFor(err error, names ...string) bool {
 	if len(names) == 0 {
 		return true
 	}
-	msg := strings.ToLower(err.Error())
+	msg := strings.ToLower(withoutSQLContext(err.Error()))
 	return slices.ContainsFunc(names, func(n string) bool {
 		return containsIdentifierWord(msg, strings.ToLower(strings.TrimSpace(n)))
 	})

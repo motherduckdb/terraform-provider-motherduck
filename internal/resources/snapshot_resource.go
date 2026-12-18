@@ -181,12 +181,11 @@ func (r *snapshotResource) Update(ctx context.Context, req resource.UpdateReques
 		return
 	}
 	if plan.Name.ValueString() != state.Name.ValueString() {
-		if err := client.AttachDatabase(ctx, state.Database.ValueString()); err != nil {
-			resp.Diagnostics.AddError("Unable to attach MotherDuck database", err.Error())
+		if !r.resolveSnapshotID(ctx, client, &state, &resp.Diagnostics) {
 			return
 		}
-		query := "ALTER SNAPSHOT " + sqlbuild.QuoteQualifiedIdentifier(state.Database.ValueString(), state.Name.ValueString()) + " SET snapshot_name = " + sqlbuild.StringLiteral(plan.Name.ValueString())
-		if err := client.Exec(ctx, query); err != nil {
+		query := "ALTER SNAPSHOT " + sqlbuild.StringLiteral(state.ID.ValueString()) + " SET snapshot_name = " + sqlbuild.StringLiteral(plan.Name.ValueString())
+		if err := alterSnapshot(ctx, client, state.Database.ValueString(), query); err != nil {
 			resp.Diagnostics.AddError("Unable to rename MotherDuck snapshot", err.Error())
 			return
 		}
@@ -216,48 +215,48 @@ func (r *snapshotResource) Delete(ctx context.Context, req resource.DeleteReques
 	if client == nil {
 		return
 	}
-	if state.ID.IsNull() || state.ID.IsUnknown() || state.ID.ValueString() == "" {
-		// Creation can succeed before the catalog ID is available in state.
-		if found, _ := r.readSnapshotByName(ctx, client, &state, &resp.Diagnostics); !found {
-			if !resp.Diagnostics.HasError() {
-				resp.Diagnostics.AddError("Unable to unname MotherDuck snapshot", "The snapshot ID could not be recovered from its database and name. Terraform kept the resource in state because an unlisted snapshot may still retain its name. Retry when catalog reads recover, or confirm the remote name was cleared before removing the resource from state.")
-			}
-			return
-		}
+	if !r.resolveSnapshotID(ctx, client, &state, &resp.Diagnostics) {
+		return
 	}
-	unname := snapshotUnnameSQL(state.ID.ValueString())
-	var err error
-	if attachErr := client.AttachDatabase(ctx, state.Database.ValueString()); attachErr != nil {
-		if !isNotFound(attachErr) {
-			resp.Diagnostics.AddError("Unable to attach MotherDuck database", attachErr.Error())
-			return
-		}
-		// A named snapshot outlives the database that created it. MotherDuck
-		// resolves a snapshot ID across all of the user's snapshots, but
-		// ALTER SNAPSHOT must run while a native database is selected.
-		native, nativeErr := nativeSnapshotDatabase(ctx, client)
-		if nativeErr != nil {
-			resp.Diagnostics.AddError("Unable to unname MotherDuck snapshot", fmt.Sprintf("Database %q no longer exists and no native MotherDuck database is available to release snapshot %s from: %s. Run %s while a native database is selected.", state.Database.ValueString(), state.ID.ValueString(), nativeErr, unname))
-			return
-		}
-		err = retry.SQL(ctx, func() error {
-			if err := client.AttachDatabase(ctx, native); err != nil {
-				return err
-			}
-			return client.WithDatabaseUse(ctx, native, func(exec func(string, ...any) error) error {
-				return exec(unname)
-			})
-		})
-	} else {
-		err = retry.SQL(ctx, func() error {
-			return client.WithDatabaseUse(ctx, state.Database.ValueString(), func(exec func(string, ...any) error) error {
-				return exec(unname)
-			})
-		})
-	}
-	if err != nil && !isNotFound(err) && !isSnapshotNotFound(err) {
+	query := snapshotUnnameSQL(state.ID.ValueString())
+	if err := alterSnapshot(ctx, client, state.Database.ValueString(), query); err != nil && !isSnapshotNotFound(err) {
 		resp.Diagnostics.AddError("Unable to unname MotherDuck snapshot", err.Error())
 	}
+}
+
+// A create can succeed before the catalog ID is available in state.
+func (r *snapshotResource) resolveSnapshotID(ctx context.Context, client providerctx.SQLClient, state *snapshotModel, diags *diag.Diagnostics) bool {
+	if state.ID.ValueString() != "" {
+		return true
+	}
+	found, _ := r.readSnapshotByName(ctx, client, state, diags)
+	if !found && !diags.HasError() {
+		diags.AddError("Unable to resolve MotherDuck snapshot", "The snapshot ID could not be recovered from its database and name. Terraform kept the resource in state because an unlisted snapshot may still retain its name. Retry when catalog reads recover, or confirm the remote name was cleared before removing the resource from state.")
+	}
+	return found
+}
+
+// ALTER SNAPSHOT resolves an ID across the owner's databases, including
+// dropped databases, but it needs a native database selected for routing.
+func alterSnapshot(ctx context.Context, client providerctx.SQLClient, database, query string) error {
+	if err := client.AttachDatabase(ctx, database); err != nil {
+		if !missingAttachTarget(err, database) {
+			return err
+		}
+		native, err := nativeSnapshotDatabase(ctx, client)
+		if err != nil {
+			return fmt.Errorf("database %q no longer exists and no native MotherDuck database is available: %w. Select a native database and run %s", database, err, query)
+		}
+		if err := client.AttachDatabase(ctx, native); err != nil {
+			return err
+		}
+		database = native
+	}
+	return retry.SQL(ctx, func() error {
+		return client.WithDatabaseUse(ctx, database, func(exec func(string, ...any) error) error {
+			return exec(query)
+		})
+	})
 }
 
 // nativeSnapshotDatabase returns a native MotherDuck database to select while
@@ -282,7 +281,8 @@ func snapshotUnnameSQL(id string) string {
 // invalid input error, which isNotFound does not cover.
 func isSnapshotNotFound(err error) bool {
 	var duckErr *duckdb.Error
-	return errors.As(err, &duckErr) && strings.Contains(strings.ToLower(duckErr.Msg), "snapshot not found")
+	return errors.As(err, &duckErr) && duckErr.Type == duckdb.ErrorTypeInvalidInput &&
+		strings.EqualFold(withoutSQLContext(duckErr.Msg), "Invalid Input Error: Snapshot not found")
 }
 
 func (r *snapshotResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
@@ -360,16 +360,13 @@ func (r *snapshotResource) readSnapshotByID(ctx context.Context, client provider
 	err := retry.SQL(ctx, func() error {
 		databaseGone = false
 		if err := client.AttachDatabase(ctx, model.Database.ValueString()); err != nil {
-			if !isNotFoundFor(err, model.Database.ValueString()) {
+			if !missingAttachTarget(err, model.Database.ValueString()) {
 				return err
 			}
 			databaseGone = true
 		}
 		return client.QueryRow(ctx, `SELECT snapshot_name, created_ts::VARCHAR FROM MD_INFORMATION_SCHEMA.DATABASE_SNAPSHOTS WHERE lower(database_name) = lower(?) AND snapshot_id::VARCHAR = ?`, model.Database.ValueString(), model.ID.ValueString()).Scan(&name, &created)
 	})
-	if err != nil && isNotFoundFor(err, model.Database.ValueString(), model.ID.ValueString()) {
-		return false, true, databaseGone
-	}
 	if errors.Is(err, stdsql.ErrNoRows) {
 		return false, true, databaseGone
 	}
@@ -394,7 +391,7 @@ func (r *snapshotResource) readSnapshotByName(ctx context.Context, client provid
 	err := retry.SQL(ctx, func() error {
 		databaseGone = false
 		if err := client.AttachDatabase(ctx, model.Database.ValueString()); err != nil {
-			if !isNotFoundFor(err, model.Database.ValueString()) {
+			if !missingAttachTarget(err, model.Database.ValueString()) {
 				return err
 			}
 			databaseGone = true
@@ -403,9 +400,6 @@ func (r *snapshotResource) readSnapshotByName(ctx context.Context, client provid
 		// catalog reports the spelling the database was created with.
 		return client.QueryRow(ctx, `SELECT snapshot_id::VARCHAR, created_ts::VARCHAR, count(*) OVER () FROM MD_INFORMATION_SCHEMA.DATABASE_SNAPSHOTS WHERE lower(database_name) = lower(?) AND snapshot_name = ?`, model.Database.ValueString(), model.Name.ValueString()).Scan(&id, &created, &matches)
 	})
-	if err != nil && isNotFoundFor(err, model.Database.ValueString(), model.Name.ValueString()) {
-		return false, databaseGone
-	}
 	if errors.Is(err, stdsql.ErrNoRows) {
 		return false, databaseGone
 	}
@@ -422,6 +416,10 @@ func (r *snapshotResource) readSnapshotByName(ctx context.Context, client provid
 	}
 	if !id.Valid || id.String == "" {
 		diags.AddError("Unable to read MotherDuck snapshot", "The snapshot catalog returned an empty snapshot ID. Terraform kept the database and name for recovery.")
+		return false, databaseGone
+	}
+	if prior := model.ID.ValueString(); prior != "" && !strings.EqualFold(prior, id.String) {
+		diags.AddError("MotherDuck snapshot identity changed", fmt.Sprintf("Snapshot %q now refers to ID %s instead of the recorded ID %s. Verify both recovery points before changing state. Import the new snapshot separately if you intend to manage it.", model.Name.ValueString(), id.String, prior))
 		return false, databaseGone
 	}
 	model.ID = nullString(id)

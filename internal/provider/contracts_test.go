@@ -739,7 +739,7 @@ func (c *contractREST) serveHTTP(w http.ResponseWriter, req *http.Request) {
 			}
 			return
 		}
-		response := mdrest.ListTokensResponse{}
+		response := mdrest.ListTokensResponse{Tokens: []mdrest.Token{}}
 		if c.token != nil {
 			token := *c.token
 			token.Token = ""

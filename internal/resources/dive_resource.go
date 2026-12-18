@@ -461,7 +461,7 @@ func (r *diveResource) ImportState(ctx context.Context, req resource.ImportState
 // Match only that exact service response so permission and dependency failures
 // remain diagnostics rather than silently discarding the managed Dive's state.
 func isDiveNotFound(err error) bool {
-	if isNotFound(err) {
+	if diveGrantKind.gone(err) {
 		return true
 	}
 	var duckErr *duckdb.Error
