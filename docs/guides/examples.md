@@ -11,21 +11,21 @@ Choose a complete Terraform project below. Copy the whole directory,
 including SQL templates. The examples on individual resource pages are
 shorter snippets and can refer to objects you already own.
 
-For a first connection, run the [read-only identity check](https://github.com/motherduckdb/terraform-provider-motherduck/tree/v0.4.7/examples/identity-check).
+For a first connection, run the [read-only identity check](https://github.com/motherduckdb/terraform-provider-motherduck/tree/v0.4.8/examples/identity-check).
 To try Terraform without a token, [test a table in an existing database](existing-database.md).
 For an automated change, follow [plan changes with agents and CI](automation.md).
 
 | Goal | Registry guide | Project on GitHub |
 | --- | --- | --- |
-| First warehouse | [Create your first warehouse](getting-started.md) | [Simple warehouse](https://github.com/motherduckdb/terraform-provider-motherduck/tree/v0.4.7/examples/warehouses/simple) |
-| Dev/prod warehouse | [Warehouse layouts](warehouse-examples.md) and [environments](environments.md) | [Bootstrap and layered roots](https://github.com/motherduckdb/terraform-provider-motherduck/tree/v0.4.7/examples/warehouses) |
-| Ingestion and dbt | [Ownership and deployment](deployment-model.md) | [Pinned dlt cookbook and dbt companion](https://github.com/motherduckdb/terraform-provider-motherduck/tree/v0.4.7/examples/cookbook-pipeline) |
-| Tenant analytics | [Customer-facing analytics](customer-facing-analytics.md) | [Terraform root and Node backend](https://github.com/motherduckdb/terraform-provider-motherduck/tree/v0.4.7/examples/customer-facing-analytics) |
-| BI tools and AI agents | [Give BI tools and AI agents their own readers](bi-and-agent-readers.md) | [Reader accounts on one share](https://github.com/motherduckdb/terraform-provider-motherduck/tree/v0.4.7/examples/bi-and-agent-readers) |
-| Data lake | [Build a data lake on your own bucket](data-lake.md) | [DuckLake database and scoped S3 secret](https://github.com/motherduckdb/terraform-provider-motherduck/tree/v0.4.7/examples/data-lake) |
-| Reusable tenant infrastructure | [Authentication and ownership](authentication.md) | [Writer bootstrap](https://github.com/motherduckdb/terraform-provider-motherduck/tree/v0.4.7/examples/blueprints/writer-bootstrap) and [read hypertenancy](https://github.com/motherduckdb/terraform-provider-motherduck/tree/v0.4.7/examples/blueprints/read-hypertenancy) |
-| Team roles and grants | [Manage and audit access](access-control.md) | [Access control](https://github.com/motherduckdb/terraform-provider-motherduck/tree/v0.4.7/examples/access-control), [share audit](https://github.com/motherduckdb/terraform-provider-motherduck/tree/v0.4.7/examples/share-access-audit), and [role audit](https://github.com/motherduckdb/terraform-provider-motherduck/tree/v0.4.7/examples/role-access-audit) |
-| Pulumi Python | [Use the provider with Pulumi](pulumi.md) | [Pinned Python bridge example](https://github.com/motherduckdb/terraform-provider-motherduck/tree/v0.4.7/examples/pulumi/python) |
+| First warehouse | [Create your first warehouse](getting-started.md) | [Simple warehouse](https://github.com/motherduckdb/terraform-provider-motherduck/tree/v0.4.8/examples/warehouses/simple) |
+| Dev/prod warehouse | [Warehouse layouts](warehouse-examples.md) and [environments](environments.md) | [Bootstrap and layered roots](https://github.com/motherduckdb/terraform-provider-motherduck/tree/v0.4.8/examples/warehouses) |
+| Ingestion and dbt | [Ownership and deployment](deployment-model.md) | [Pinned dlt cookbook and dbt companion](https://github.com/motherduckdb/terraform-provider-motherduck/tree/v0.4.8/examples/cookbook-pipeline) |
+| Tenant analytics | [Customer-facing analytics](customer-facing-analytics.md) | [Terraform root and Node backend](https://github.com/motherduckdb/terraform-provider-motherduck/tree/v0.4.8/examples/customer-facing-analytics) |
+| BI tools and AI agents | [Give BI tools and AI agents their own readers](bi-and-agent-readers.md) | [Reader accounts on one share](https://github.com/motherduckdb/terraform-provider-motherduck/tree/v0.4.8/examples/bi-and-agent-readers) |
+| Data lake | [Build a data lake on your own bucket](data-lake.md) | [DuckLake database and scoped S3 secret](https://github.com/motherduckdb/terraform-provider-motherduck/tree/v0.4.8/examples/data-lake) |
+| Reusable tenant infrastructure | [Authentication and ownership](authentication.md) | [Writer bootstrap](https://github.com/motherduckdb/terraform-provider-motherduck/tree/v0.4.8/examples/blueprints/writer-bootstrap) and [read hypertenancy](https://github.com/motherduckdb/terraform-provider-motherduck/tree/v0.4.8/examples/blueprints/read-hypertenancy) |
+| Team roles and grants | [Manage and audit access](access-control.md) | [Access control](https://github.com/motherduckdb/terraform-provider-motherduck/tree/v0.4.8/examples/access-control), [share audit](https://github.com/motherduckdb/terraform-provider-motherduck/tree/v0.4.8/examples/share-access-audit), and [role audit](https://github.com/motherduckdb/terraform-provider-motherduck/tree/v0.4.8/examples/role-access-audit) |
+| Pulumi Python | [Use the provider with Pulumi](pulumi.md) | [Pinned Python bridge example](https://github.com/motherduckdb/terraform-provider-motherduck/tree/v0.4.8/examples/pulumi/python) |
 
 ## Install and select credentials
 
@@ -36,7 +36,7 @@ Git source pinned independently from the provider version:
 
 ```hcl
 module "writer_bootstrap" {
-  source = "github.com/motherduckdb/terraform-provider-motherduck//examples/blueprints/writer-bootstrap?ref=v0.4.7"
+  source = "github.com/motherduckdb/terraform-provider-motherduck//examples/blueprints/writer-bootstrap?ref=v0.4.8"
 
   writer_username = "svc_analytics_writer"
 }

@@ -9,7 +9,7 @@ description: |-
 Use `motherduckdb/motherduck` to manage databases, compute, service accounts,
 and access to data in [MotherDuck](https://motherduck.com/docs/).
 
-- **Check the connection** with the [read-only example](https://github.com/motherduckdb/terraform-provider-motherduck/tree/v0.4.7/examples/identity-check).
+- **Check the connection** with the [read-only example](https://github.com/motherduckdb/terraform-provider-motherduck/tree/v0.4.8/examples/identity-check).
 - **Test without a token** by [planning a table with a mock writer](guides/existing-database.md).
 - **Create a database** with the configuration below, or [load orders and query daily revenue](guides/getting-started.md).
 - **Automate a change** with the [agent and CI guide](guides/automation.md). It covers schema discovery, identity checks, and safe plan summaries.
