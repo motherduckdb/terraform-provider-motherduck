@@ -62,7 +62,7 @@ before using an argument from `main`.
 Install the provider with `terraform init` from the Terraform Registry. A
 filesystem mirror is optional for offline installation. Copy every file in a
 runnable root, including SQL templates. For modules, pin the Git source to a
-reviewed release tag such as `v0.4.7` and pass providers from your root. The module source ref
+reviewed release tag such as `v0.4.8` and pass providers from your root. The module source ref
 and the provider version constraint are independent.
 
 Check [authentication](../docs/guides/authentication.md) before applying. A
