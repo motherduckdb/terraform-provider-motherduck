@@ -113,7 +113,9 @@ resource "motherduck_access_token" "test" {
 }
 
 func TestContractAccessTokenMissingResponsePreservesStateAndRecovers(t *testing.T) {
-	for name, body := range map[string]string{"empty": "", "null": "null"} {
+	for name, body := range map[string]string{
+		"empty": "", "null": "null", "missing tokens": `{}`, "null tokens": `{"tokens":null}`, "unidentified token": `{"tokens":[{}]}`,
+	} {
 		t.Run(name, func(t *testing.T) {
 			restClient := newContractREST(t)
 			config := contractProviderConfig(restClient.URL()) + `
@@ -151,7 +153,7 @@ resource "motherduck_access_token" "test" {
 							restClient.listBody = &body
 							restClient.mu.Unlock()
 						},
-						ExpectError: regexp.MustCompile("expected a JSON response object"),
+						ExpectError: regexp.MustCompile("decoding MotherDuck API response"),
 					},
 					{
 						Config: config,
@@ -170,4 +172,38 @@ resource "motherduck_access_token" "test" {
 			})
 		})
 	}
+}
+
+// A refresh-only operation persists both the observed query and the
+// provider's private copy of the server definition. A second external edit
+// can restore the original definition without a Terraform write.
+func TestContractViewRefreshTracksRevertedDrift(t *testing.T) {
+	client := newCaseCatalogSQL("analytics")
+	config := contractProviderConfig("http://127.0.0.1") + `
+resource "motherduck_view" "recent" {
+  database = "analytics"
+  schema   = "main"
+  name     = "recent"
+  query    = "SELECT 1 AS x"
+}
+`
+	edit := func(query string) func() {
+		return func() {
+			client.seedRelation(&caseRelation{database: "analytics", schema: "main", name: "recent", kind: "VIEW", query: query})
+		}
+	}
+	resource.UnitTest(t, resource.TestCase{
+		ProtoV6ProviderFactories: contractProviderFactories(client),
+		Steps: []resource.TestStep{
+			{Config: config},
+			{RefreshState: true, PreConfig: edit("SELECT 2 AS x"), ExpectNonEmptyPlan: true, Check: resource.TestCheckResourceAttr("motherduck_view.recent", "query", "SELECT 2 AS x")},
+			{Config: config, PreConfig: edit("SELECT 1 AS x"), ConfigPlanChecks: resource.ConfigPlanChecks{PreApply: []plancheck.PlanCheck{plancheck.ExpectEmptyPlan()}}, Check: resource.TestCheckResourceAttr("motherduck_view.recent", "query", "SELECT 1 AS x")},
+		},
+		CheckDestroy: func(*terraform.State) error {
+			if got := client.countPrefix("exec CREATE OR REPLACE VIEW"); got != 0 {
+				return fmt.Errorf("rewrote an already restored view %d times", got)
+			}
+			return nil
+		},
+	})
 }

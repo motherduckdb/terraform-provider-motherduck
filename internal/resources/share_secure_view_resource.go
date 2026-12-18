@@ -413,8 +413,9 @@ func isShareMissingOrNotOwned(err error, share string) bool {
 	if !errors.As(err, &duckErr) || duckErr.Type != duckdb.ErrorTypeCatalog {
 		return false
 	}
-	msg := strings.ToLower(duckErr.Error())
-	return strings.Contains(msg, "no share named") && containsIdentifierWord(msg, strings.ToLower(share))
+	message := withoutSQLContext(duckErr.Msg)
+	return strings.EqualFold(message, "Catalog Error: No share named "+sqlbuild.QuoteIdentifier(share)+" is owned by current user.") ||
+		missingShare(err, share)
 }
 
 // secureViewErrorDetail explains failures that the raw error does not, such

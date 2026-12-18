@@ -341,3 +341,122 @@ func TestTableShapeValidation(t *testing.T) {
 		t.Fatalf("valid shape diagnostics = %v", resp.Diagnostics)
 	}
 }
+
+// A saved plan to add a column must never authorize dropping a column
+// or relaxing a constraint that appeared after planning.
+func TestTableUpdateRejectsStalePlanBeforeWriting(t *testing.T) {
+	for name, tc := range map[string]struct {
+		drift     []string
+		wantShape string
+	}{
+		"unreviewed column":            {[]string{"ALTER TABLE facts ADD COLUMN extra VARCHAR", "UPDATE facts SET extra = 'keep me'"}, "order=id,label,extra pk= not_null="},
+		"new constraint":               {[]string{"ALTER TABLE facts ALTER COLUMN label SET NOT NULL"}, "order=id,label pk= not_null=label"},
+		"lost column":                  {[]string{"ALTER TABLE facts DROP COLUMN label"}, "order=id pk= not_null="},
+		"reordered columns":            {[]string{"CREATE OR REPLACE TABLE facts AS SELECT label, id FROM facts"}, "order=label,id pk= not_null="},
+		"changed type of planned drop": {[]string{"ALTER TABLE facts ALTER COLUMN label TYPE BIGINT"}, "order=id,label pk= not_null="},
+	} {
+		t.Run(name, func(t *testing.T) {
+			h := newTableHarness(t)
+			h.create(tableTestCase{columns: map[string]string{"id": "INT", "label": "VARCHAR"}})
+			if _, err := h.db.Exec("INSERT INTO facts VALUES (1,'42')"); err != nil {
+				t.Fatal(err)
+			}
+			columns := map[string]string{"id": "INT", "label": "VARCHAR", "score": "DOUBLE"}
+			if name == "changed type of planned drop" {
+				delete(columns, "label")
+			}
+			plan, replace := h.plan(tableTestCase{columns: columns})
+			if len(replace) != 0 {
+				t.Fatal(replace)
+			}
+			for _, stmt := range tc.drift {
+				if _, err := h.db.Exec(stmt); err != nil {
+					t.Fatal(err)
+				}
+			}
+			resp := resource.UpdateResponse{State: h.state}
+			h.r.Update(h.ctx, resource.UpdateRequest{State: h.state, Plan: plan}, &resp)
+			if !resp.Diagnostics.HasError() {
+				t.Error("applied stale plan")
+			}
+			if !resp.State.Raw.Equal(h.state.Raw) {
+				t.Error("changed state before a new plan")
+			}
+			if got := tableShapeText(h.refresh()); got != tc.wantShape {
+				t.Errorf("shape after rejected update = %q, want %q", got, tc.wantShape)
+			}
+			if name == "unreviewed column" && h.scalar("SELECT extra FROM facts WHERE id=1") != "keep me" {
+				t.Fatal("lost unplanned data")
+			}
+		})
+	}
+}
+
+func TestTableUpdateCanResumePartiallyAppliedPlan(t *testing.T) {
+	h := newTableHarness(t)
+	h.create(tableTestCase{columns: map[string]string{"id": "INT", "obsolete": "VARCHAR"}})
+	plan, replace := h.plan(tableTestCase{columns: map[string]string{"id": "INTEGER", "a": "INT", "b": "INT"}, notNull: []string{"id"}})
+	if len(replace) != 0 {
+		t.Fatal(replace)
+	}
+	for _, stmt := range []string{"ALTER TABLE facts ADD COLUMN a INT", "INSERT INTO facts VALUES (1,'old',42)"} {
+		if _, err := h.db.Exec(stmt); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got := tableShapeText(h.apply(plan)); got != "order=id,a,b pk= not_null=id" {
+		t.Fatal(got)
+	}
+	if got := h.scalar("SELECT a::VARCHAR FROM facts WHERE id=1"); got != "42" {
+		t.Fatalf("lost column a: %q", got)
+	}
+}
+
+func TestTableShapeRejectsNullElements(t *testing.T) {
+	for _, name := range []string{"column_order", "not_null", "primary_key"} {
+		t.Run(name, func(t *testing.T) {
+			model := tableTestCase{columns: map[string]string{"id": "INT"}}.model(nullShape)
+			nulls := []attr.Value{types.StringNull()}
+			switch name {
+			case "column_order":
+				model.ColumnOrder = types.ListValueMust(types.StringType, nulls)
+			case "not_null":
+				model.NotNull = types.SetValueMust(types.StringType, nulls)
+			case "primary_key":
+				model.PrimaryKey = types.ListValueMust(types.StringType, nulls)
+			}
+			var resp resource.ValidateConfigResponse
+			validateTableShape(model, &resp.Diagnostics)
+			if !resp.Diagnostics.HasError() {
+				t.Fatal("accepted null column name as an omitted constraint")
+			}
+		})
+	}
+}
+
+func TestTableDuplicateColumnNamesFailBeforeWriting(t *testing.T) {
+	for name, invalid := range map[string]bool{"Id": true, "id": true, "İD": false} {
+		t.Run(name, func(t *testing.T) {
+			var resp resource.ValidateConfigResponse
+			model := tableTestCase{columns: map[string]string{"ID": "INT", name: "VARCHAR"}}.model(nullShape)
+			validateTableColumns(t.Context(), model.Columns, &resp.Diagnostics)
+			if resp.Diagnostics.HasError() != invalid {
+				t.Fatalf("validation for ID and %q = %v", name, resp.Diagnostics)
+			}
+		})
+	}
+}
+
+func TestTableCannotReadEmptyShapeAsAnExistingTable(t *testing.T) {
+	h := newTableHarness(t)
+	h.create(tableTestCase{columns: map[string]string{"id": "INT"}})
+	plan, _ := h.plan(tableTestCase{columns: map[string]string{"id": "INT", "amount": "INT"}})
+	if _, err := h.db.Exec("DROP TABLE facts"); err != nil {
+		t.Fatal(err)
+	}
+	resp := resource.UpdateResponse{State: h.state}
+	h.r.Update(h.ctx, resource.UpdateRequest{State: h.state, Plan: plan}, &resp)
+	if !resp.Diagnostics.HasError() || !resp.State.Raw.Equal(h.state.Raw) {
+		t.Fatalf("expected prior state on missing shape, got %v, %v", resp.State.Raw, resp.Diagnostics)
+	}
+}

@@ -16,11 +16,14 @@ Terraform creates the snapshot when it creates the resource. A no-change apply
 does not refresh it to newer data. If the snapshot must follow a load, finish
 and verify that load before creating the snapshot.
 
-Changing the name renames the snapshot. Refresh tracks the snapshot by its
-`snapshot_id`, so a rename outside Terraform plans an in-place rename back. Changing its database requires
-replacement, except that a change in the letter case of the database name only
-updates state. Destroy removes the managed name rather than guaranteeing immediate
-physical deletion of retained history.
+Refresh and rename use the recorded snapshot ID, so a rename outside Terraform
+plans an in-place rename back. If a name lookup returns a different ID,
+Terraform stops and keeps the original ID. Verify which recovery point you
+intend to manage before importing another snapshot.
+
+Changing the database requires replacement. A change in the letter case of
+the database name only updates state. Destroy clears the managed name.
+Retained history can still exist after the name is cleared.
 
 If creation succeeds but catalog readback fails, Terraform keeps the database
 and snapshot name for recovery. Destroy resolves a missing snapshot ID from
@@ -33,8 +36,9 @@ already cleared, remove the resource from state explicitly.
 
 A named snapshot outlives the database that created it and stays retained and
 billed until its name is cleared. When its database is dropped outside
-Terraform, refresh keeps the snapshot in state with a warning, and destroy
-clears the name by `snapshot_id` from another native database in the account.
+Terraform, refresh keeps the listed snapshot in state with a warning.
+To rename or clear the retained name, the provider selects another native
+database in the account and addresses the snapshot by ID.
 If MotherDuck stops listing the snapshot, for example after the database was
 recreated, refresh removes it from state and warns with the `ALTER SNAPSHOT`
 statement that releases it. Destroy the snapshot before you drop or replace its

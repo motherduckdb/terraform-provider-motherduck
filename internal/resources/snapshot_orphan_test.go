@@ -349,3 +349,56 @@ func findWarning(diags diag.Diagnostics, summary string) diag.Diagnostic {
 	}
 	return nil
 }
+
+func TestSnapshotDeleteRefusesUnrelatedErrors(t *testing.T) {
+	for name, client := range map[string]*snapshotOrphanBackend{
+		"unrelated attach failure":  {attachErr: &duckdb.Error{Type: duckdb.ErrorTypeCatalog, Msg: "Catalog Error: Database other does not exist"}, rows: []scannedRow{nativeDatabaseRow()}},
+		"missing dependency":        {execErr: &duckdb.Error{Type: duckdb.ErrorTypeCatalog, Msg: "Catalog Error: Table not found"}},
+		"unexpected lookup failure": {execErr: &duckdb.Error{Type: duckdb.ErrorTypeInvalidInput, Msg: "Invalid Input Error: Unexpected latest snapshot not found"}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			r := &snapshotResource{baseResource: baseResource{provider: &providerctx.Context{SQL: client}}}
+			state := snapshotTestState(t, r)
+			resp := resource.DeleteResponse{State: state}
+			r.Delete(t.Context(), resource.DeleteRequest{State: state}, &resp)
+			if !resp.Diagnostics.HasError() || resp.State.Raw.IsNull() {
+				t.Errorf("unconfirmed release accepted: %v", resp.Diagnostics)
+			}
+			if client.attachErr != nil && len(client.execs) > 0 {
+				t.Fatal("unrelated attach failure ran ALTER SNAPSHOT")
+			}
+		})
+	}
+}
+
+func TestSnapshotRenameUsesRecordedID(t *testing.T) {
+	for name, attachErr := range map[string]error{"attached": nil, "retained": missingDatabaseError()} {
+		t.Run(name, func(t *testing.T) {
+			client := &snapshotOrphanBackend{attachErr: attachErr}
+			if attachErr != nil {
+				client.rows = append(client.rows, nativeDatabaseRow())
+			}
+			client.rows = append(client.rows, scannedRow{values: []any{"owner's copy", "2026-09-18"}})
+			r := &snapshotResource{baseResource: baseResource{provider: &providerctx.Context{SQL: client}}}
+			state := snapshotTestState(t, r)
+			var model snapshotModel
+			if d := state.Get(t.Context(), &model); d.HasError() {
+				t.Fatal(d)
+			}
+			model.Name = types.StringValue("owner's copy")
+			plan := tfsdk.Plan{Schema: state.Schema}
+			if d := plan.Set(t.Context(), &model); d.HasError() {
+				t.Fatal(d)
+			}
+			resp := resource.UpdateResponse{State: state}
+			r.Update(t.Context(), resource.UpdateRequest{State: state, Plan: plan}, &resp)
+			want := "ALTER SNAPSHOT '00000000-0000-0000-0000-000000000042' SET snapshot_name = 'owner''s copy'"
+			if resp.Diagnostics.HasError() || len(client.execs) != 1 || client.execs[0] != want {
+				t.Fatalf("rename = %v, diagnostics = %v", client.execs, resp.Diagnostics)
+			}
+			if len(client.used) != 1 || (attachErr != nil && client.used[0] != "my_db") {
+				t.Fatalf("wrong routing database: %v", client.used)
+			}
+		})
+	}
+}

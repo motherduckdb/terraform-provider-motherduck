@@ -573,6 +573,8 @@ func TestFlightConfigMapValidator(t *testing.T) {
 			values:  map[string]attr.Value{"RUN_OVERRIDE": types.StringValue("2026-07-06")},
 			wantErr: false,
 		},
+		"null value":    {values: map[string]attr.Value{"mode": types.StringNull()}, wantErr: true},
+		"unknown value": {values: map[string]attr.Value{"mode": types.StringUnknown()}},
 		"empty key": {
 			values:  map[string]attr.Value{"": types.StringValue("value")},
 			wantErr: true,
@@ -719,6 +721,8 @@ func TestDiveMissingRemoteLifecycle(t *testing.T) {
 		{"deleted", &duckdb.Error{Type: duckdb.ErrorTypeInvalid, Msg: "Invalid Error: MDExternalException: Could not find Dive"}, true},
 		{"permission", &duckdb.Error{Type: duckdb.ErrorTypeInvalid, Msg: "Invalid Error: MDExternalException: Permission denied for Dive"}, false},
 		{"other missing dependency", &duckdb.Error{Type: duckdb.ErrorTypeInvalid, Msg: "Invalid Error: MDExternalException: Could not find Dive dependency"}, false},
+		{"missing function", &duckdb.Error{Type: duckdb.ErrorTypeCatalog, Msg: "Catalog Error: Table Function with name md_get_dive does not exist!"}, false},
+		{"missing dependency", &duckdb.Error{Type: duckdb.ErrorTypeCatalog, Msg: "Catalog Error: Database reports not found"}, false},
 		{"untyped", errors.New("Invalid Error: MDExternalException: Could not find Dive"), false},
 		{"transport", context.DeadlineExceeded, false},
 	} {

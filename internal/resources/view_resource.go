@@ -121,17 +121,19 @@ func (r *viewResource) Read(ctx context.Context, req resource.ReadRequest, resp 
 	if resp.Diagnostics.HasError() {
 		return
 	}
-	if found {
-		storedDefinition, ok := loadViewServerDefinition(ctx, req.Private, &resp.Diagnostics)
-		if resp.Diagnostics.HasError() {
-			return
-		}
-		if !ok {
-			state.Query = types.StringValue(viewQueryFromDefinition(definition))
-			storeViewServerDefinition(ctx, resp.Private, definition, &resp.Diagnostics)
-		} else if storedDefinition != definition {
-			state.Query = types.StringValue(viewQueryFromDefinition(definition))
-		}
+	if !found {
+		resp.Diagnostics.AddError("Unable to read MotherDuck view definition", "The view was listed but its definition was unavailable. Check visibility and refresh again.")
+		return
+	}
+	storedDefinition, ok := loadViewServerDefinition(ctx, req.Private, &resp.Diagnostics)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+	// Keep the comparison baseline paired with the query in state.
+	// A refresh-only apply can persist drift without running Update.
+	if !ok || storedDefinition != definition {
+		state.Query = types.StringValue(viewQueryFromDefinition(definition))
+		storeViewServerDefinition(ctx, resp.Private, definition, &resp.Diagnostics)
 	}
 	resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
 }
@@ -220,9 +222,6 @@ func readViewServerDefinition(ctx context.Context, client providerctx.SQLClient,
 			database, schemaName, name)
 		return queryErr
 	})
-	if err != nil && isNotFoundFor(err, database, schemaName, name) {
-		return "", false
-	}
 	if err != nil {
 		diags.AddError("Unable to read MotherDuck view definition", err.Error())
 		return "", false

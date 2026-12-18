@@ -21,6 +21,18 @@ for stable landing or serving tables whose schema belongs in Terraform.
 | Change an existing type, primary key, or existing column order | Replace | The table and its rows are removed |
 | Use an equivalent type alias such as `INT` for `INTEGER` | Update state | No table replacement |
 
+When a new column's type depends on another resource, Terraform can plan
+the addition before the type is known. The provider checks the resolved
+type before changing the table. For an existing table, the column names and
+the types of retained columns must be known during planning. Resolve those
+inputs first if the plan cannot compare them.
+
+Before an in-place update, the provider checks the live table against the
+saved plan. For example, if someone added another column after you planned,
+the provider stops before it can drop that column. Review a new plan and
+include the extra column in `columns` if you want to keep it. Avoid concurrent
+schema edits during apply. The checks do not lock the table between statements.
+
 For a rename that must preserve values, plan a data migration before changing
 the configuration. Give one tool ownership of the table definition.
 
@@ -49,8 +61,8 @@ Respelling a type with an alias, for example after an import that recorded
 `INTEGER`, updates state in place and does not replace the table.
 
 An update that fails partway, for example on a `SET NOT NULL`, keeps the
-statements that already ran. Terraform records the live table, and the next
-plan shows the remaining changes.
+statements that already ran. Terraform reads back the live table when possible.
+Refresh and review a new plan before retrying.
 
 Refresh detects case changes inside ENUM labels, including nested ENUM types.
 These changes affect the values the column accepts. Review any replacement plan

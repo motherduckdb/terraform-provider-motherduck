@@ -107,3 +107,35 @@ resource "motherduck_flight_run" "test" {
 		},
 	})
 }
+
+func TestContractFlightRunUUIDCaseDoesNotRerun(t *testing.T) {
+	client := &flightRunContractSQL{contractSQL: newContractSQL()}
+	const id = "abcdefab-1111-4111-8111-111111111111"
+	config := func(uuid string) string {
+		return contractProviderConfig("http://127.0.0.1") + `
+resource "motherduck_flight_run" "test" {
+  flight_id = "` + uuid + `"
+}
+`
+	}
+	resource.UnitTest(t, resource.TestCase{
+		ProtoV6ProviderFactories: contractProviderFactories(client),
+		CheckDestroy: func(*terraform.State) error {
+			if n := client.runs.Load(); n != 1 {
+				return fmt.Errorf("executed %d runs for one Flight UUID", n)
+			}
+			return nil
+		},
+		Steps: []resource.TestStep{
+			{Config: config(id)},
+			{Config: config(strings.ToUpper(id)), ConfigPlanChecks: resource.ConfigPlanChecks{
+				PreApply:             []plancheck.PlanCheck{plancheck.ExpectResourceAction("motherduck_flight_run.test", plancheck.ResourceActionUpdate)},
+				PostApplyPostRefresh: []plancheck.PlanCheck{plancheck.ExpectEmptyPlan()},
+			}, Check: resource.TestCheckResourceAttr("motherduck_flight_run.test", "flight_id", strings.ToUpper(id))},
+			{Config: config("11111111-1111-4111-8111-111111111111"), PlanOnly: true, ExpectNonEmptyPlan: true,
+				ConfigPlanChecks: resource.ConfigPlanChecks{PostApplyPostRefresh: []plancheck.PlanCheck{
+					plancheck.ExpectResourceAction("motherduck_flight_run.test", plancheck.ResourceActionReplace),
+				}}},
+		},
+	})
+}

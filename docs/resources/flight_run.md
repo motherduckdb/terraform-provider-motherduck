@@ -13,7 +13,11 @@ MotherDuck CLI or SQL interface. See [resource scope and migration](../guides/re
 
 A Flight run is an operation recorded in Terraform state. Creating or replacing
 this resource runs the Flight again. Changing the Flight ID or the run `config`
-replaces the resource. Changing `wait_for_status`, `timeout_seconds`, or
+replaces the resource. Changing only the letter case of the Flight UUID
+updates state without starting another run. A null configuration value is
+invalid. Remove that entry to omit the override.
+
+Changing `wait_for_status`, `timeout_seconds`, or
 `poll_interval_seconds` only updates the stored settings. It does not rerun the
 Flight or wait again.
 
@@ -135,7 +139,7 @@ resource "motherduck_flight_run" "heartbeat" {
 
 ### Required
 
-- `flight_id` (String) Flight ID. Must be a UUID with no leading or trailing whitespace.
+- `flight_id` (String) Flight ID. Must be a UUID with no leading or trailing whitespace. Changing only its letter case updates state without starting another run.
 
 ### Optional
 

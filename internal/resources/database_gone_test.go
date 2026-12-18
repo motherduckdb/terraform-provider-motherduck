@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	duckdb "github.com/duckdb/duckdb-go/v2"
+	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/motherduckdb/terraform-provider-motherduck/internal/providerctx"
@@ -112,6 +113,50 @@ func TestChildDeletesTolerateDroppedDatabase(t *testing.T) {
 			r.Delete(ctx, resource.DeleteRequest{State: state}, &resp)
 			if resp.Diagnostics.HasError() != tc.wantErr {
 				t.Fatalf("delete diagnostics = %v, want error %t", resp.Diagnostics, tc.wantErr)
+			}
+		})
+	}
+}
+
+func TestChildLifecycleDoesNotMistakeCatalogFailureForDeletion(t *testing.T) {
+	for name, tc := range map[string]struct {
+		message string
+		gone    bool
+	}{
+		"missing parent":            {`Catalog Error: no database/share named "dropped_db" found`, true},
+		"other parent":              {`Catalog Error: no database/share named "other_db" found`, false},
+		"dependency with same name": {`Catalog Error: Table with name dropped_db does not exist!`, false},
+		"query mentions parent":     {"Catalog Error: Table with name missing does not exist!\nLINE 1: ATTACH IF NOT EXISTS 'md:dropped_db'", false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			ctx := t.Context()
+			client := &snapshotOrphanBackend{attachErr: &duckdb.Error{Type: duckdb.ErrorTypeCatalog, Msg: tc.message}}
+			base := baseResource{provider: &providerctx.Context{SQL: client}}
+			for _, r := range []resource.Resource{&schemaResource{base}, &tableResource{base}, &viewResource{base}} {
+				state := emptyResourceState(ctx, t, r)
+				for k, v := range map[string]string{"database": "dropped_db", "name": "orders"} {
+					if d := state.SetAttribute(ctx, path.Root(k), v); d.HasError() {
+						t.Fatal(d)
+					}
+				}
+				if _, isSchema := r.(*schemaResource); !isSchema {
+					if d := state.SetAttribute(ctx, path.Root("schema"), "main"); d.HasError() {
+						t.Fatal(d)
+					}
+				}
+				read := resource.ReadResponse{State: state}
+				r.Read(ctx, resource.ReadRequest{State: state}, &read)
+				if read.Diagnostics.HasError() == tc.gone || read.State.Raw.IsNull() != tc.gone {
+					t.Errorf("%T refresh removed=%t, diagnostics=%v", r, read.State.Raw.IsNull(), read.Diagnostics)
+				}
+				del := resource.DeleteResponse{State: state}
+				r.Delete(ctx, resource.DeleteRequest{State: state}, &del)
+				if del.Diagnostics.HasError() == tc.gone {
+					t.Errorf("%T destroy diagnostics=%v", r, del.Diagnostics)
+				}
+			}
+			if len(client.execs) > 0 {
+				t.Fatal("attempted DDL after attach failure")
 			}
 		})
 	}

@@ -107,6 +107,22 @@ func (r *tableResource) ValidateConfig(ctx context.Context, req resource.Validat
 // the column names. It runs at plan time on known values and again before
 // every write, because the names are spliced into DDL.
 func validateTableShape(model tableModel, diags *diag.Diagnostics) {
+	// A null element is invalid even when the remaining names are unknown.
+	for _, field := range []struct {
+		name   string
+		values []attr.Value
+	}{
+		{"column_order", model.ColumnOrder.Elements()},
+		{"primary_key", model.PrimaryKey.Elements()},
+		{"not_null", model.NotNull.Elements()},
+	} {
+		for _, value := range field.values {
+			if value.IsNull() {
+				diags.AddAttributeError(path.Root(field.name), "Invalid MotherDuck table column name", "Remove null entries from "+field.name+" or omit the entire argument.")
+				break
+			}
+		}
+	}
 	if model.Columns.IsNull() || model.Columns.IsUnknown() {
 		return
 	}
@@ -253,10 +269,16 @@ func (r *tableResource) Read(ctx context.Context, req resource.ReadRequest, resp
 	if resp.Diagnostics.HasError() {
 		return
 	}
+	if !shape.hasColumns(&resp.Diagnostics) {
+		return
+	}
 	if state.Columns.IsNull() || state.Columns.IsUnknown() {
 		state.Columns = tableColumnsValue(ctx, shape.types, &resp.Diagnostics)
 	} else if !tableColumnsSemanticallyEqual(ctx, client, state.Columns, shape.types, &resp.Diagnostics) {
 		state.Columns = tableColumnsValue(ctx, shape.types, &resp.Diagnostics)
+	}
+	if resp.Diagnostics.HasError() {
+		return
 	}
 	applyTableShape(&state, shape, state.NotNull)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
@@ -376,13 +398,24 @@ func (r *tableResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanR
 	if resp.Diagnostics.HasError() {
 		return
 	}
-	if plan.Columns.IsUnknown() || mapHasUnknownElement(plan.Columns) || state.Columns.IsNull() || state.Columns.IsUnknown() {
-		resp.RequiresReplace = append(resp.RequiresReplace, path.Root("columns"))
+	// A replacement deletes data. Unknown names or existing types do not
+	// establish that replacement is necessary. A new column only needs
+	// its name for planning, and its type is checked before any ALTER.
+	if plan.Columns.IsUnknown() || state.Columns.IsNull() || state.Columns.IsUnknown() {
+		resp.Diagnostics.AddAttributeError(path.Root("columns"), "Unable to compare MotherDuck table column types", "Terraform needs the column names to plan changes to an existing table. Resolve the inputs and refresh state before planning again.")
 		return
 	}
 	planned, current := map[string]string{}, map[string]string{}
-	resp.Diagnostics.Append(plan.Columns.ElementsAs(ctx, &planned, false)...)
 	resp.Diagnostics.Append(state.Columns.ElementsAs(ctx, &current, false)...)
+	if mapHasUnknownElement(plan.Columns) {
+		for name, value := range plan.Columns.Elements() {
+			if _, existing := current[name]; existing && value.IsUnknown() {
+				resp.Diagnostics.AddAttributeError(path.Root("columns").AtMapKey(name), "Unable to compare MotherDuck table column types", "The planned type of an existing column is unknown. Resolve the type before planning again so Terraform can determine whether the table needs replacement.")
+			}
+		}
+	}
+	// Only the keys of deferred additions participate in the comparison.
+	resp.Diagnostics.Append(plan.Columns.ElementsAs(ctx, &planned, true)...)
 	if resp.Diagnostics.HasError() {
 		return
 	}
@@ -493,6 +526,9 @@ func (r *tableResource) Update(ctx context.Context, req resource.UpdateRequest, 
 	if resp.Diagnostics.HasError() {
 		return
 	}
+	if !live.hasColumns(&resp.Diagnostics) {
+		return
+	}
 	change := classifyTableColumns(ctx, func() scalarStringer { return client }, planned, live.types, &resp.Diagnostics)
 	if resp.Diagnostics.HasError() {
 		return
@@ -508,6 +544,14 @@ func (r *tableResource) Update(ctx context.Context, req resource.UpdateRequest, 
 
 	table := sqlbuild.QuoteQualifiedIdentifier(database, schemaName, name)
 	configuredOrder, hasConfiguredOrder := knownStrings(plan.ColumnOrder.Elements(), plan.ColumnOrder.IsNull() || plan.ColumnOrder.IsUnknown())
+	desiredNotNull, manageNotNull := knownStrings(plan.NotNull.Elements(), plan.NotNull.IsNull() || plan.NotNull.IsUnknown())
+	if hasConfiguredOrder && !slices.Equal(configuredOrder, tableOrderAfterChange(live.order, change, configuredOrder, true)) {
+		staleTablePlan(&resp.Diagnostics, "The planned column order cannot be reached by appending columns.")
+		return
+	}
+	if !tableChangesReviewed(ctx, client, state, live, change, desiredNotNull, manageNotNull, &resp.Diagnostics) {
+		return
+	}
 	addOrder := tableOrderAfterChange(nil, change, configuredOrder, hasConfiguredOrder)
 	statements := make([]string, 0, len(change.added)+len(change.dropped))
 	if len(addOrder) > 0 {
@@ -523,7 +567,6 @@ func (r *tableResource) Update(ctx context.Context, req resource.UpdateRequest, 
 			statements = append(statements, "ALTER TABLE "+table+" ADD COLUMN "+sqlbuild.QuoteIdentifier(column)+" "+addTypes[column])
 		}
 	}
-	desiredNotNull, manageNotNull := knownStrings(plan.NotNull.Elements(), plan.NotNull.IsNull() || plan.NotNull.IsUnknown())
 	if manageNotNull {
 		sort.Strings(desiredNotNull)
 		for _, column := range desiredNotNull {
@@ -540,9 +583,9 @@ func (r *tableResource) Update(ctx context.Context, req resource.UpdateRequest, 
 	for _, column := range change.dropped {
 		statements = append(statements, "ALTER TABLE "+table+" DROP COLUMN "+sqlbuild.QuoteIdentifier(column))
 	}
-	for _, statement := range statements {
+	for i, statement := range statements {
 		if err := client.Exec(ctx, statement); err != nil {
-			resp.Diagnostics.AddError("Unable to update MotherDuck table", withoutSQLContext(err.Error())+"\n\nStatement: "+statement+"\n\nEarlier statements of this update were applied. Terraform recorded the live table, so the next plan shows the remaining changes.")
+			resp.Diagnostics.AddError("Unable to update MotherDuck table", fmt.Sprintf("%s\n\nStatement: %s\n\n%d earlier statements completed. Refresh the table and review the remaining changes before retrying.", withoutSQLContext(err.Error()), statement, i))
 			break
 		}
 	}
@@ -550,7 +593,7 @@ func (r *tableResource) Update(ctx context.Context, req resource.UpdateRequest, 
 	// Record what is live, including after a statement failed part way.
 	var readDiags diag.Diagnostics
 	after := readTableShape(ctx, client, database, schemaName, name, &readDiags)
-	if readDiags.HasError() {
+	if readDiags.HasError() || !after.hasColumns(&readDiags) {
 		resp.Diagnostics.Append(readDiags...)
 		return
 	}
@@ -559,12 +602,72 @@ func (r *tableResource) Update(ctx context.Context, req resource.UpdateRequest, 
 	if resp.Diagnostics.HasError() || !tableColumnsSemanticallyEqual(ctx, client, plan.Columns, after.types, &readDiags) {
 		result.Columns = tableColumnsValue(ctx, after.types, &resp.Diagnostics)
 	}
+	resp.Diagnostics.Append(readDiags...)
 	prior := plan.NotNull
 	if !manageNotNull {
 		prior = state.NotNull
 	}
 	applyTableShape(&result, after, prior)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &result)...)
+}
+
+func (s tableShape) hasColumns(diags *diag.Diagnostics) bool {
+	if len(s.types) != 0 {
+		return true
+	}
+	diags.AddError("Unable to read MotherDuck table columns", "The catalog returned no columns for the expected table. Check that the table exists and refresh before applying again.")
+	return false
+}
+
+func staleTablePlan(diags *diag.Diagnostics, detail string) {
+	diags.AddError("MotherDuck table changed since planning", detail+" No changes were made. Run `terraform plan` again and review the table changes.")
+}
+
+// Compare the remaining operations with the state saved in the plan.
+// Completed operations may already be visible after a partial apply. Never
+// turn unrelated live drift into new work, especially a DROP COLUMN.
+func tableChangesReviewed(ctx context.Context, client scalarStringer, state tableModel, live tableShape,
+	change tableColumnChange, desiredNotNull []string, manageNotNull bool, diags *diag.Diagnostics,
+) bool {
+	prior := state.Columns.Elements()
+	for _, name := range change.added {
+		if _, existed := prior[name]; existed {
+			staleTablePlan(diags, fmt.Sprintf("Column %q is no longer present.", name))
+			return false
+		}
+	}
+	for _, name := range change.dropped {
+		old, existed := prior[name].(types.String)
+		if !existed || old.IsNull() || old.IsUnknown() {
+			staleTablePlan(diags, fmt.Sprintf("Dropping column %q was not planned.", name))
+			return false
+		}
+		if !sameColumnTypeSpelling(old.ValueString(), live.types[name]) {
+			same, err := columnTypesSemanticallyEqual(ctx, client, old.ValueString(), live.types[name])
+			if err != nil {
+				diags.AddError("Unable to compare MotherDuck table column types", err.Error())
+				return false
+			}
+			if !same {
+				staleTablePlan(diags, fmt.Sprintf("Column %q changed type before its planned removal.", name))
+				return false
+			}
+		}
+	}
+	if manageNotNull {
+		before, known := knownStrings(state.NotNull.Elements(), state.NotNull.IsNull() || state.NotNull.IsUnknown())
+		for _, name := range live.order {
+			if slices.Contains(live.primaryKey, name) || slices.Contains(change.dropped, name) {
+				continue
+			}
+			isRequired := slices.Contains(live.notNull, name)
+			if isRequired != slices.Contains(desiredNotNull, name) && (!known || isRequired != slices.Contains(before, name)) {
+				staleTablePlan(diags, fmt.Sprintf("The NOT NULL constraint on column %q changed.", name))
+				return false
+			}
+		}
+	}
+	return true
 }
 
 // mapHasUnknownElement reports whether a known map holds an unknown value,
@@ -776,7 +879,7 @@ func columnDDL(columns map[string]string) string {
 	return strings.Join(parts, ", ")
 }
 
-func sortedKeys(values map[string]string) []string {
+func sortedKeys[T any](values map[string]T) []string {
 	keys := make([]string, 0, len(values))
 	for key := range values {
 		keys = append(keys, key)
@@ -815,8 +918,18 @@ func validateTableColumns(ctx context.Context, columnsValue types.Map, diags *di
 		diags.AddAttributeError(path.Root("columns"), "Invalid MotherDuck table columns", "A table must define at least one column.")
 		return
 	}
-	for name, value := range columns {
+	seen := make(map[string]string, len(columns))
+	for _, name := range sortedKeys(columns) {
+		value := columns[name]
 		columnPath := path.Root("columns").AtMapKey(name)
+		key := []byte(name)
+		for i, b := range key {
+			key[i] = asciiLower(b)
+		}
+		if other, ok := seen[string(key)]; ok {
+			diags.AddAttributeError(columnPath, "Invalid MotherDuck table column name", fmt.Sprintf("DuckDB treats %q and %q as the same column. Use names that differ by more than ASCII letter case.", name, other))
+		}
+		seen[string(key)] = name
 		if strings.TrimSpace(name) == "" {
 			diags.AddAttributeError(columnPath, "Invalid MotherDuck table column", "Column names must not be empty.")
 		}

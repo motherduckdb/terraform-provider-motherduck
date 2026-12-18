@@ -12,6 +12,7 @@ import (
 
 	duckdb "github.com/duckdb/duckdb-go/v2"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
+	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
@@ -66,8 +67,8 @@ func (r *flightRunResource) Schema(ctx context.Context, req resource.SchemaReque
 			},
 			"flight_id": schema.StringAttribute{
 				Required:            true,
-				MarkdownDescription: "Flight ID. Must be a UUID with no leading or trailing whitespace.",
-				PlanModifiers:       stringRequiresReplace(),
+				MarkdownDescription: "Flight ID. Must be a UUID with no leading or trailing whitespace. Changing only its letter case updates state without starting another run.",
+				PlanModifiers:       identifierRequiresReplace(),
 				Validators:          uuidValidators(),
 			},
 			"config": schema.MapAttribute{
@@ -141,6 +142,35 @@ func (r *flightRunResource) Schema(ctx context.Context, req resource.SchemaReque
 	}
 }
 
+// Starting a run is irreversible. Validate values resolved during apply
+// before issuing MD_RUN_FLIGHT, including the wait options used afterwards.
+func validateResolvedRun(ctx context.Context, plan flightRunModel, diags *diag.Diagnostics) {
+	if plan.WaitForStatus.IsUnknown() || plan.PollIntervalSeconds.IsUnknown() || plan.TimeoutSeconds.IsUnknown() || plan.Config.IsUnknown() {
+		diags.AddError("Invalid MotherDuck Flight run arguments", "Resolve the run configuration and wait options before applying.")
+		return
+	}
+	validateUUIDString(plan.FlightID.ValueString(), "Flight ID", diags)
+	var config validator.MapResponse
+	flightConfigMapValidator{}.ValidateMap(ctx, validator.MapRequest{Path: path.Root("config"), ConfigValue: plan.Config}, &config)
+	diags.Append(config.Diagnostics...)
+	for _, v := range flightRunWaitStatusValidators() {
+		var resp validator.StringResponse
+		v.ValidateString(ctx, validator.StringRequest{Path: path.Root("wait_for_status"), ConfigValue: plan.WaitForStatus}, &resp)
+		diags.Append(resp.Diagnostics...)
+	}
+	for _, field := range []struct {
+		name, label string
+		value       types.Int64
+	}{
+		{"poll_interval_seconds", "poll interval", plan.PollIntervalSeconds},
+		{"timeout_seconds", "timeout", plan.TimeoutSeconds},
+	} {
+		var resp validator.Int64Response
+		tfvalidators.Int64Range("MotherDuck Flight run "+field.label, 1, maxDurationSeconds).ValidateInt64(ctx, validator.Int64Request{Path: path.Root(field.name), ConfigValue: field.value}, &resp)
+		diags.Append(resp.Diagnostics...)
+	}
+}
+
 func (r *flightRunResource) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {
 	ctx = sqlfunc.WithCache(ctx)
 	client := r.sql(ctx, &resp.Diagnostics)
@@ -155,6 +185,10 @@ func (r *flightRunResource) Create(ctx context.Context, req resource.CreateReque
 	if resp.Diagnostics.HasError() {
 		return
 	}
+	validateResolvedRun(ctx, plan, &resp.Diagnostics)
+	if resp.Diagnostics.HasError() {
+		return
+	}
 	var lookup flightRunLookup
 	if waitForFlightRun(plan.WaitForStatus) {
 		var ok bool
@@ -166,6 +200,9 @@ func (r *flightRunResource) Create(ctx context.Context, req resource.CreateReque
 	if !plan.Config.IsNull() {
 		config := map[string]string{}
 		resp.Diagnostics.Append(plan.Config.ElementsAs(ctx, &config, false)...)
+		if resp.Diagnostics.HasError() {
+			return
+		}
 		args["config"] = sqlbuild.MapLiteral(config)
 	}
 	var row flightRunRow
@@ -181,11 +218,9 @@ func (r *flightRunResource) Create(ctx context.Context, req resource.CreateReque
 	}
 	if waitForFlightRun(plan.WaitForStatus) {
 		r.waitForFlightRun(ctx, &plan, lookup, &resp.Diagnostics)
-		if resp.Diagnostics.HasError() {
-			return
-		}
+		// Record the last complete observation, even for a failed run.
+		resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
 	}
-	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
 }
 
 func waitForFlightRun(value types.String) bool {
@@ -390,7 +425,7 @@ func (r *flightRunResource) readFlightRunStatus(ctx context.Context, model *flig
 	err := retry.SQL(ctx, func() error {
 		return client.QueryRow(ctx, query).Scan(row.scanTargets()...)
 	})
-	if errors.Is(err, stdsql.ErrNoRows) || isNotFound(err) || (lookup.direct && flightRunMissing(err)) {
+	if errors.Is(err, stdsql.ErrNoRows) || flightRunMissing(err, model.FlightID.ValueString(), model.RunNumber.ValueInt64()) {
 		return false
 	}
 	if err != nil {
@@ -404,16 +439,28 @@ func (r *flightRunResource) readFlightRunStatus(ctx context.Context, model *flig
 // flightRunMissing reports whether MD_GET_FLIGHT_RUN failed because the run
 // or its Flight does not exist. MotherDuck reports that as an error rather
 // than an empty result, and the error is not always a catalog error.
-func flightRunMissing(err error) bool {
-	if err == nil {
-		return false
-	}
+func flightRunMissing(err error, flightID string, number int64) bool {
 	var duckErr *duckdb.Error
-	if !errors.As(err, &duckErr) {
+	if !errors.As(err, &duckErr) || duckErr.Type == duckdb.ErrorTypePermission {
 		return false
 	}
-	msg := strings.ToLower(duckErr.Error())
-	return strings.Contains(msg, "does not exist") || strings.Contains(msg, "not found")
+	msg := strings.ToLower(withoutSQLContext(duckErr.Msg))
+	flightID = strings.ToLower(flightID)
+	run := fmt.Sprintf("run %d does not exist", number)
+	return strings.HasSuffix(msg, ": flight not found") ||
+		strings.HasSuffix(msg, `: flight "`+flightID+`" not found`) ||
+		strings.HasSuffix(msg, ": "+run) ||
+		strings.HasSuffix(msg, ": "+run+` for flight "`+flightID+`"`)
+}
+
+func flightRunAlreadyTerminal(err error, number int64) bool {
+	var duckErr *duckdb.Error
+	if !errors.As(err, &duckErr) || duckErr.Type != duckdb.ErrorTypeConstraint {
+		return false
+	}
+	msg := strings.ToLower(withoutSQLContext(duckErr.Msg))
+	return strings.Contains(msg, fmt.Sprintf(`: run %d is already in terminal state "`, number)) &&
+		strings.HasSuffix(msg, `" and cannot be cancelled`)
 }
 
 func flightRunFailed(status string) bool {
@@ -567,7 +614,7 @@ func (r *flightRunResource) findFlightRunInListing(ctx context.Context, client i
 			raw, queryErr = client.QueryRowsJSON(ctx, query)
 			return queryErr
 		})
-		if isNotFound(err) {
+		if flightRunMissing(err, model.FlightID.ValueString(), target) {
 			return false
 		}
 		if err != nil {
@@ -619,7 +666,7 @@ func (r *flightRunResource) flightExists(ctx context.Context, client providerctx
 	var id string
 	query := "SELECT flight_id::VARCHAR FROM MD_GET_FLIGHT(flight_id := " + sqlbuild.StringLiteral(flightID) + "::UUID)"
 	err = retry.SQL(ctx, func() error { return client.QueryRow(ctx, query).Scan(&id) })
-	if errors.Is(err, stdsql.ErrNoRows) || isNotFound(err) {
+	if errors.Is(err, stdsql.ErrNoRows) || flightMissing(err, flightID) {
 		return false, true
 	}
 	if err != nil {
@@ -641,6 +688,14 @@ func (r *flightRunResource) Update(ctx context.Context, req resource.UpdateReque
 	resp.Diagnostics.Append(req.Plan.Get(ctx, &plan)...)
 	resp.Diagnostics.Append(req.State.Get(ctx, &state)...)
 	if resp.Diagnostics.HasError() {
+		return
+	}
+	validateResolvedRun(ctx, plan, &resp.Diagnostics)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+	if !strings.EqualFold(plan.FlightID.ValueString(), state.FlightID.ValueString()) || !plan.Config.Equal(state.Config) {
+		resp.Diagnostics.AddError("Unable to update MotherDuck Flight run", "Changing the Flight ID or run configuration requires a new run. Review a new plan before applying.")
 		return
 	}
 	plan.ID = state.ID
@@ -674,8 +729,8 @@ func (r *flightRunResource) Delete(ctx context.Context, req resource.DeleteReque
 	query := fmt.Sprintf("CALL MD_CANCEL_FLIGHT_RUN(flight_id := %s::UUID, run_number := %d)", sqlbuild.StringLiteral(state.FlightID.ValueString()), state.RunNumber.ValueInt64())
 	err := retry.SQL(ctx, func() error { return client.Exec(ctx, query) })
 	switch {
-	case err == nil || strings.Contains(strings.ToLower(err.Error()), "terminal"):
-	case isNotFound(err) || flightRunMissing(err):
+	case err == nil || flightRunAlreadyTerminal(err, state.RunNumber.ValueInt64()):
+	case flightRunMissing(err, state.FlightID.ValueString(), state.RunNumber.ValueInt64()):
 		// Job service reports a Flight the principal cannot see as
 		// `Flight "<id>" not found`, which the Duckling raises as a catalog
 		// error. flightRunMissing also accepts the text from other error types.

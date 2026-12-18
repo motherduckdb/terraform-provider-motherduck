@@ -62,3 +62,30 @@ func TestClientAcceptsExplicitEmptyInventoryAndNoContentDelete(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestListTokensRejectsIncompletePages(t *testing.T) {
+	for name, body := range map[string]string{
+		"missing": `{}`, "null": `{"tokens":null}`, "null row": `{"tokens":[null]}`,
+		"missing ID": `{"tokens":[{"name":"unidentified"}]}`, "blank ID": `{"tokens":[{"id":" "}]}`,
+		"padded ID": `{"tokens":[{"id":" extra "}]}`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if r.URL.Query().Get("page_token") == "" {
+					_, _ = w.Write([]byte(`{"tokens":[{"id":"first"}],"next_page_token":"next"}`))
+					return
+				}
+				_, _ = w.Write([]byte(body))
+			}))
+			defer server.Close()
+			client, err := New(server.URL, "test-token")
+			if err != nil {
+				t.Fatal(err)
+			}
+			tokens, err := client.ListTokens(t.Context(), "svc")
+			if err == nil || tokens != nil {
+				t.Fatalf("invalid second page returned %d tokens, error %v", len(tokens), err)
+			}
+		})
+	}
+}

@@ -397,7 +397,11 @@ func (v flightConfigMapValidator) ValidateMap(ctx context.Context, req validator
 			continue
 		}
 		stringValue, ok := value.(types.String)
-		if !ok || stringValue.IsNull() || stringValue.IsUnknown() {
+		if !ok || stringValue.IsNull() {
+			resp.Diagnostics.AddAttributeError(req.Path.AtMapKey(key), "Invalid MotherDuck Flight config", "Flight configuration values must be strings. Remove the entry instead of setting its value to null.")
+			continue
+		}
+		if stringValue.IsUnknown() {
 			continue
 		}
 		if strings.Contains(stringValue.ValueString(), "\x00") {

@@ -153,7 +153,9 @@ func (r *shareGrantResource) Delete(ctx context.Context, req resource.DeleteRequ
 		return
 	}
 	query := shareGrantStatement("REVOKE", state.Share.ValueString(), "FROM", state.GranteeType.ValueString(), state.Username.ValueString())
-	if err := retry.SQL(ctx, func() error { return client.Exec(ctx, query) }); err != nil && !isNotFound(err) {
+	if err := retry.SQL(ctx, func() error { return client.Exec(ctx, query) }); err != nil &&
+		!missingShare(err, state.Share.ValueString()) &&
+		!missingCatalogObject(err, state.GranteeType.ValueString(), state.Username.ValueString()) {
 		resp.Diagnostics.AddError("Unable to revoke MotherDuck share access", err.Error())
 	}
 }
@@ -193,7 +195,7 @@ func (r *shareGrantResource) ImportState(ctx context.Context, req resource.Impor
 // every subsequent refresh and destroy.
 func shareGrantReadDecision(share string, exists bool, err error) (remove bool, readErr error) {
 	if err != nil {
-		if isNotFoundFor(err, share) {
+		if missingShare(err, share) {
 			return true, nil
 		}
 		return false, err

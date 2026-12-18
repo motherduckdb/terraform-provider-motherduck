@@ -140,11 +140,13 @@ func TestIsShareMissingOrNotOwned(t *testing.T) {
 		err  error
 		want bool
 	}{
-		"missing share":      {catalog(`Catalog Error: No share named "usage_share" is owned by current user.`), true},
-		"other share":        {catalog(`Catalog Error: No share named "other_share" is owned by current user.`), false},
-		"duplicate view":     {catalog(`Catalog Error: A secure view named app.v already exists on this share`), false},
-		"not a duckdb error": {errString(`No share named "usage_share" is owned by current user.`), false},
-		"parser error":       {&duckdb.Error{Type: duckdb.ErrorTypeParser, Msg: `No share named "usage_share"`}, false},
+		"missing share":         {catalog(`Catalog Error: No share named "usage_share" is owned by current user.`), true},
+		"similarly named share": {catalog(`Catalog Error: No share named "usage_share-old" is owned by current user.`), false},
+		"share only in query":   {catalog("Catalog Error: No share named \"other\" is owned by current user.\nLINE 1: SHOW SECURE VIEWS ON SHARE usage_share"), false},
+		"other share":           {catalog(`Catalog Error: No share named "other_share" is owned by current user.`), false},
+		"duplicate view":        {catalog(`Catalog Error: A secure view named app.v already exists on this share`), false},
+		"not a duckdb error":    {errString(`No share named "usage_share" is owned by current user.`), false},
+		"parser error":          {&duckdb.Error{Type: duckdb.ErrorTypeParser, Msg: `No share named "usage_share"`}, false},
 	} {
 		t.Run(name, func(t *testing.T) {
 			if got := isShareMissingOrNotOwned(tc.err, "usage_share"); got != tc.want {
