@@ -177,6 +177,7 @@ who has access without replacing the resource.
 | [Schema](../resources/schema.md) | Destroy refuses a nonempty schema by default. `cascade_on_delete` also removes unmanaged objects |
 | [Table](../resources/table.md) | Dropping a column loses its values. Changing a type or primary key replaces the table. Check downstream views, including those outside Terraform |
 | [View](../resources/view.md) | A changed query updates in place. Supply a single query body without a trailing semicolon |
+| [Trigger](../resources/trigger.md) | A failing statement fails the write that fires it. Check that every writer runs DuckDB 2.0.1 or later, and add the tables to `replace_triggered_by` |
 | [Share](../resources/share.md) | Replacing a share changes its URL and drops its secure views. [Recreate policies](row-and-column-security.md#keep-policies-and-the-share-together) and check reader attachments |
 | [Share grant](../resources/share_grant.md) | A revoked direct grant is restored. Check inherited and out-of-state access separately |
 | [Snapshot](../resources/snapshot.md) | Destroy removes its name. Retained bytes can outlive the name |
@@ -197,6 +198,7 @@ terraform import motherduck_database.analytics analytics
 terraform import motherduck_schema.core analytics.core
 terraform import motherduck_table.events analytics.core.events
 terraform import motherduck_view.daily analytics.core.daily
+terraform import motherduck_trigger.audit analytics.core.events.audit
 terraform import motherduck_secret.s3_loader tenant_s3_loader
 terraform import motherduck_share.analytics analytics_share
 terraform import motherduck_share_grant.customer analytics_share/user/svc_reader_tenant

@@ -42,6 +42,7 @@ sql:
     - motherduck_schema
     - motherduck_table
     - motherduck_view
+    - motherduck_trigger
     - motherduck_secret
     - motherduck_role
     - motherduck_role_grant

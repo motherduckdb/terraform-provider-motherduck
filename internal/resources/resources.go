@@ -11,6 +11,7 @@ func All() []func() resource.Resource {
 		NewSchemaResource,
 		NewTableResource,
 		NewViewResource,
+		NewTriggerResource,
 		NewSecretResource,
 		NewRoleResource,
 		NewRoleGrantResource,
