@@ -323,17 +323,22 @@ func bootQueries(token string, cfg Config) []string {
 		"LOAD motherduck",
 		"SET motherduck_token = " + sqlbuild.StringLiteral(token),
 	}
-	if attachMode := strings.TrimSpace(cfg.AttachMode); attachMode != "" {
-		queries = append(queries, "SET motherduck_attach_mode = "+sqlbuild.StringLiteral(attachMode))
+	database := strings.TrimSpace(cfg.Database)
+	attachMode := strings.TrimSpace(cfg.AttachMode)
+	if attachMode == "" {
+		// MotherDuck can send an account default for an unset mode. Set the
+		// mode the attach below implies, so that a default never hides
+		// databases from a refresh or saves an attachment to the workspace.
+		attachMode = "workspace"
+		if database != "" {
+			attachMode = "single"
+		}
 	}
-	if database := strings.TrimSpace(cfg.Database); database != "" {
-		queries = append(queries, "ATTACH "+sqlbuild.StringLiteral("md:"+database))
-	} else {
-		// Initialize the default workspace explicitly. Without this attach,
-		// the first md_user() query can be answered by local DuckDB as
-		// "duckdb" even though the MotherDuck token is configured.
-		queries = append(queries, "ATTACH "+sqlbuild.StringLiteral("md:"))
-	}
+	queries = append(queries, "SET motherduck_attach_mode = "+sqlbuild.StringLiteral(attachMode))
+	// Without a database, initialize the workspace explicitly. Otherwise the
+	// first md_user() query can be answered by local DuckDB as "duckdb" even
+	// though the MotherDuck token is configured.
+	queries = append(queries, "ATTACH "+sqlbuild.StringLiteral("md:"+database))
 	return queries
 }
 

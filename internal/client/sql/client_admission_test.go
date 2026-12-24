@@ -6,6 +6,7 @@ import (
 	"database/sql/driver"
 	"encoding/json"
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -168,15 +169,21 @@ func TestBootQueriesUseTrimmedToken(t *testing.T) {
 	}
 }
 
-func TestBootQueriesTrimBlankDatabaseAndAttachMode(t *testing.T) {
-	queries := bootQueries("token-value", Config{Database: "  \t", AttachMode: " \n "})
-	for _, query := range queries {
-		if strings.HasPrefix(query, "SET motherduck_attach_mode") {
-			t.Fatalf("unexpected attach mode query %q for blank attach_mode", query)
-		}
-	}
-	if got, want := queries[len(queries)-1], "ATTACH 'md:'"; got != want {
-		t.Fatalf("last boot query = %q, want %q", got, want)
+func TestBootQueriesSetTheAttachMode(t *testing.T) {
+	for _, tc := range []struct {
+		name, database, mode string
+		want                 []string
+	}{
+		{"blank values use the workspace", "  \t", " \n ", []string{"SET motherduck_attach_mode = 'workspace'", "ATTACH 'md:'"}},
+		{"a database attaches alone", " analytics ", "", []string{"SET motherduck_attach_mode = 'single'", "ATTACH 'md:analytics'"}},
+		{"an explicit mode wins", "analytics", "workspace", []string{"SET motherduck_attach_mode = 'workspace'", "ATTACH 'md:analytics'"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			queries := bootQueries("token-value", Config{Database: tc.database, AttachMode: tc.mode})
+			if got := queries[len(queries)-2:]; !slices.Equal(got, tc.want) {
+				t.Fatalf("attach queries = %q, want %q", got, tc.want)
+			}
+		})
 	}
 }
 

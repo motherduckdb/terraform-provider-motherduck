@@ -45,6 +45,7 @@ Read-Only:
 - `current_version` (String) Current Flight version.
 - `flight_id` (String) Flight ID.
 - `flight_name` (String) Flight name.
+- `github_link` (String, Sensitive) JSON object with the `repo_full_name`, `ref`, `path`, `include_config`, `include_schedule`, `state`, `last_synced_sha` and `error` of the GitHub link. Null when the Flight is not linked. Sensitive because it can identify private code.
 - `owner_name` (String) Flight owner name when exposed to the caller.
 - `schedule_cron` (String) Flight cron schedule.
 - `schedule_status` (String) Flight schedule status.

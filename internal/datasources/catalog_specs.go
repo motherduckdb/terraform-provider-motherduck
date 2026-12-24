@@ -327,7 +327,7 @@ func rowSpecs() []rowSpec {
 			suffix := nativePaging(args, `"LIMIT"`, `"OFFSET"`, m)
 			return "SELECT * FROM MD_LIST_FLIGHT_RUNS" + sqlbuild.NamedArgs(args) + suffix, nil
 		}},
-		{name: "flight_logs", description: "Reads line-oriented logs for one MotherDuck Flight run, in ascending line order. Without `limit`, MotherDuck returns only the most recent 100 lines. Set `limit` to read a window of lines from the start of the log, add `offset` to skip lines, and set `order = \"desc\"` to count the window from the end of the log instead. MotherDuck applies the window on the server, so large logs are not transferred in full. An `offset` without `limit` skips lines within the most recent 100. Set `limit` to read more of a long log.", requiredFunction: "md_get_flight_logs", pagingMax: maxUInteger, attrs: []string{"flight_id", "run_number", "limit", "offset", "order"}, requiredAttrs: []string{"flight_id", "run_number"}, typedRows: []typedRowAttribute{
+		{name: "flight_logs", description: "Reads line-oriented logs for one MotherDuck Flight run, in ascending line order. Without `limit`, MotherDuck returns only the most recent 100 lines. Set `limit` to read a window of lines from the start of the log, add `offset` to skip lines, and set `order = \"desc\"` to count the window from the end of the log instead. MotherDuck applies the window on the server, so large logs are not transferred in full. An `offset` without `limit` skips lines within the most recent 100. Set `limit` to read more of a long log. Set `filter` or `after_line_number` to search forward through the whole log instead. One such read covers up to 20,000 matching lines and can stop early on a very long log, which `with_markers` reveals.", requiredFunction: "md_get_flight_logs", pagingMax: maxUInteger, validate: validateFlightLogScan, attrs: []string{"flight_id", "run_number", "limit", "offset", "order", "filter", "after_line_number", "with_markers"}, requiredAttrs: []string{"flight_id", "run_number"}, typedRows: []typedRowAttribute{
 			{name: "line_number", description: "Absolute zero-based position of the line in the Flight run log."},
 			{name: "reported_at", description: "Timestamp reported for the Flight log line."},
 			{name: "line", description: "Flight stdout or stderr line.", sensitive: true},
@@ -700,6 +700,7 @@ func flightSummaryRows() []typedRowAttribute {
 		{name: "created_at", description: "Flight creation timestamp."},
 		{name: "updated_at", description: "Flight update timestamp."},
 		{name: "owner_name", description: "Flight owner name when exposed to the caller."},
+		{name: "github_link", description: "JSON object with the `repo_full_name`, `ref`, `path`, `include_config`, `include_schedule`, `state`, `last_synced_sha` and `error` of the GitHub link. Null when the Flight is not linked. Sensitive because it can identify private code.", sensitive: true},
 	}
 }
 

@@ -237,6 +237,9 @@ func TestRowsSpecAttributesAreSupportedByConfigAndStateSwitches(t *testing.T) {
 		"limit":              true,
 		"offset":             true,
 		"order":              true,
+		"filter":             true,
+		"after_line_number":  true,
+		"with_markers":       true,
 		"include_org_shares": true,
 		"owner_only":         true,
 	}
@@ -511,7 +514,7 @@ func TestRowsSpecSchemasExposeOnlyRelevantAttributes(t *testing.T) {
 		"dives":               {"include_org_shares", "limit", "offset", "rows", "rows_json"},
 		"dive":                {"dive_id", "rows", "rows_json"},
 		"dive_versions":       {"dive_id", "limit", "offset", "rows", "rows_json"},
-		"flight_logs":         {"flight_id", "limit", "offset", "order", "rows", "rows_json", "run_number"},
+		"flight_logs":         {"after_line_number", "filter", "flight_id", "limit", "offset", "order", "rows", "rows_json", "run_number", "with_markers"},
 		"files":               {"limit", "offset", "path", "rows", "rows_json"},
 		"buckets_for_secret":  {"limit", "offset", "rows", "rows_json", "secret_name"},
 		"flights":             {"limit", "offset", "owner_only", "rows", "rows_json"},

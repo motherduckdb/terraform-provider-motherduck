@@ -173,6 +173,12 @@ func TestIntegrationFlightSQLSurfaces(t *testing.T) {
 		{"md_list_github_installations", "SELECT installation_id, account_login, status, repository_selection, list_sort(repositories) AS repositories FROM md_list_github_installations() ORDER BY installation_id"},
 		{"md_create_flight_from_github", "SELECT flight_id::VARCHAR FROM md_create_flight_from_github(github := 'example/app@main', name := 'example', include_config := false, include_schedule := false)"},
 		{"md_update_flight_from_github", "SELECT flight_id::VARCHAR FROM md_update_flight_from_github(flight_id := '00000000-0000-0000-0000-000000000001'::UUID, github := 'example/app@main', name := 'example', include_config := false, include_schedule := false)"},
+		{"md_link_flight_to_github", "SELECT flight_id::VARCHAR FROM md_link_flight_to_github(flight_id := '00000000-0000-0000-0000-000000000001'::UUID, github := 'example/app@main', include_config := false, include_schedule := false)"},
+		{"md_unlink_flight_from_github", "SELECT flight_id::VARCHAR FROM md_unlink_flight_from_github(flight_id := '00000000-0000-0000-0000-000000000001'::UUID)"},
+		{"sync_linked_flight", "SELECT flight_id::VARCHAR FROM md_update_flight_from_github(flight_id := '00000000-0000-0000-0000-000000000001'::UUID, name := 'example')"},
+		{"rename_linked_flight", "SELECT flight_id::VARCHAR FROM md_update_flight(flight_id := '00000000-0000-0000-0000-000000000001'::UUID, name := 'example')"},
+		{"github_link", "SELECT github_link.repo_full_name, github_link.ref, github_link.path, github_link.include_config, github_link.include_schedule, github_link.state, github_link.error FROM md_get_flight(flight_id := '00000000-0000-0000-0000-000000000001'::UUID)"},
+		{"flight_log_scan", "SELECT * FROM md_get_flight_logs(flight_id := '00000000-0000-0000-0000-000000000001'::UUID, run_number := 1, \"filter\" := ['ERROR'], after_line_number := 1, with_markers := true)"},
 		{"flight_origin", "SELECT origin.github.repo_full_name, origin.github.path, origin.github.ref, origin.github.commit_sha, origin.github.tree_sha FROM md_get_flight_version(flight_id := '00000000-0000-0000-0000-000000000001'::UUID, version_number := 1)"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

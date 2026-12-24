@@ -5,6 +5,13 @@ resource "motherduck_flight_from_github" "daily" {
   github = "acme/pipelines@0123456789abcdef0123456789abcdef01234567:flights/daily"
 }
 
+# Follow a protected branch. MotherDuck syncs the Flight after each push.
+resource "motherduck_flight_from_github" "hourly" {
+  name   = "hourly_orders"
+  github = "acme/pipelines@main:flights/hourly"
+  link   = true
+}
+
 output "daily_flight_commit" {
   value = motherduck_flight_from_github.daily.commit_sha
 }

@@ -46,8 +46,9 @@ Leave `database` unset for a root that creates databases. Build dependencies
 by referencing `motherduck_database.warehouse.name` on downstream resources.
 Terraform configures the provider before those databases exist.
 
-For an existing database, set `database` and `attach_mode = "single"` to
-avoid attaching the full workspace at startup. System catalogs such as
+For an existing database, set `database` to attach it without the full
+workspace. The provider then uses `attach_mode = "single"`. Without `database`,
+it uses `workspace`. An explicit `attach_mode` takes precedence. System catalogs such as
 `memory` and `md_information_schema` can still appear. This setting changes
 initial attachment only. Use separate accounts and grants for access control.
 

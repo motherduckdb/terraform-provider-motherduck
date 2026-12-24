@@ -65,6 +65,8 @@ MotherDuck database. Reads and writes run on MotherDuck compute.
   catalog, so changing one replaces the database. Every other option changes
   in place with `ALTER DATABASE`, and MotherDuck reattaches the catalog
   immediately. Removing an optional setting clears it so the catalog default applies.
+- MotherDuck connects to the catalog only through public addresses. An
+  `endpoint` that resolves to a private, loopback or link-local address fails.
 - MotherDuck does not report Iceberg options back. Terraform keeps the values
   it last applied and cannot detect changes made outside Terraform.
 - Removing the entire `iceberg` block keeps the database and stops managing its
