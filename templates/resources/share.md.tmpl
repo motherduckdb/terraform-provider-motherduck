@@ -25,6 +25,8 @@ replication delay. See [updating shares](https://motherduck.com/docs/key-tasks/s
 
 Name, source database, access mode, visibility, and update mode are replacement-only. MotherDuck resolves share and database names case-insensitively, so a change in the letter case of `name` or `source_database` only updates state and keeps the share URL. `include_pattern` updates in place with `ALTER SHARE`.
 
+Omitting `include_pattern` shares the entire database, and `include_pattern = []` shares no objects. Refresh and import keep the two apart, so a filter that is reset outside Terraform plans an update that restores the configured one. If you import a share that shares no objects, configure `include_pattern = []`. Omitting it plans a reset that exposes the entire database.
+
 `include_pattern` creates a filtered share that exposes only the matching schemas and tables. Filtered shares are available on the Business plan and during an active free trial. Standard MotherDuck databases and MotherDuck-hosted DuckLake databases can be filtered. MotherDuck rejects include patterns on DuckLake databases with their own data path, and Iceberg databases cannot be shared. MotherDuck trims each pattern and drops blank ones, so Terraform rejects blank entries and entries with leading or trailing whitespace.
 
 Secure views filter rows, hide columns, and mask values for consumers of a share. Manage them with [motherduck_share_secure_view](share_secure_view.md). Replacing a share drops its secure views, so configure each secure view with `replace_triggered_by = [motherduck_share.<name>.created_ts]`. Combine them with `include_pattern = []` so a missing secure view hides its table. See [secure shared rows and columns](../guides/row-and-column-security.md).

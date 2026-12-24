@@ -114,7 +114,7 @@ func validateShareIncludePattern(includePattern types.List, diags *diag.Diagnost
 	for _, element := range includePattern.Elements() {
 		pattern, ok := element.(types.String)
 		if !ok || pattern.IsUnknown() {
-			return
+			continue
 		}
 		if pattern.IsNull() {
 			diags.AddAttributeError(path.Root("include_pattern"), "Invalid MotherDuck share include pattern", "Include-pattern entries must not be null.")
@@ -295,8 +295,27 @@ func applyOwnedShare(ctx context.Context, model *shareModel, share sqlcatalog.Ow
 	model.Access = lowerNullString(share.Access)
 	model.Visibility = lowerNullString(share.Visibility)
 	model.UpdateMode = lowerNullString(share.UpdateMode)
-	model.IncludePattern = optionalStringListFromJSON(ctx, model.IncludePattern, share.IncludePattern, "include_pattern", diags)
+	model.IncludePattern = shareIncludePatternFromLive(ctx, model.IncludePattern, share.IncludePattern, diags)
 	model.CreatedTS = nullString(share.CreatedTS)
+}
+
+// shareIncludePatternFromLive keeps the two unset-looking values apart. NULL
+// shares the entire database and an empty list shares nothing, so reading one
+// as the other would hide that a share started or stopped exposing its tables.
+func shareIncludePatternFromLive(ctx context.Context, current types.List, raw stdsql.NullString, diags *diag.Diagnostics) types.List {
+	var patterns []string
+	if !decodeNullableJSON(raw, &patterns, "Unable to parse MotherDuck include_pattern", diags) {
+		return current
+	}
+	if patterns == nil {
+		return types.ListNull(types.StringType)
+	}
+	value, valueDiags := types.ListValueFrom(ctx, types.StringType, patterns)
+	diags.Append(valueDiags...)
+	if valueDiags.HasError() {
+		return current
+	}
+	return value
 }
 
 // prepareShareCreateState replaces unknown computed values with nulls so a

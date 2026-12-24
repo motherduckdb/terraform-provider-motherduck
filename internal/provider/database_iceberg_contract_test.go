@@ -47,7 +47,7 @@ func (c *databaseIcebergSQL) Exec(ctx context.Context, query string, args ...any
 		c.alters = append(c.alters, query)
 	case query == icebergContractDrop:
 		c.exists = false
-	case query == "USE memory":
+	case query == "USE memory.main":
 	default:
 		return fmt.Errorf("unexpected SQL exec %q", query)
 	}

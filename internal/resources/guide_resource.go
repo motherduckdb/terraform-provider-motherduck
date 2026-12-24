@@ -24,6 +24,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-framework/types"
+	"github.com/hashicorp/terraform-plugin-framework/types/basetypes"
 )
 
 var (
@@ -224,6 +225,31 @@ func (r *guideResource) ValidateConfig(ctx context.Context, req resource.Validat
 		return
 	}
 	validateGuideRoleAccess(ctx, config.Access, config.RoleNames, &resp.Diagnostics)
+	validateGuideReferencesConfig(ctx, config.References, &resp.Diagnostics)
+}
+
+// validateGuideReferencesConfig checks the references that are fully known,
+// so an invalid one fails the plan. The write checks all of them again.
+func validateGuideReferencesConfig(ctx context.Context, value types.List, diags *diag.Diagnostics) {
+	for i, element := range value.Elements() {
+		object, ok := element.(types.Object)
+		if !ok || object.IsNull() || object.IsUnknown() {
+			continue
+		}
+		known := true
+		for _, field := range object.Attributes() {
+			known = known && !field.IsUnknown()
+		}
+		if !known {
+			continue
+		}
+		var reference guideReferenceModel
+		diags.Append(object.As(ctx, &reference, basetypes.ObjectAsOptions{})...)
+		if diags.HasError() {
+			return
+		}
+		validateGuideReference(reference, i, diags)
+	}
 }
 
 func (r *guideResource) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {
@@ -781,7 +807,13 @@ func validateGuideReference(reference guideReferenceModel, index int, diags *dia
 	var detail string
 	switch guideref.Validate(reference.ref()) {
 	case guideref.Valid:
-		return true
+		// MotherDuck drops fields that do not belong to the reference type, so
+		// the applied Guide would differ from the configuration.
+		extra := guideReferenceExtraFields(reference)
+		if len(extra) == 0 {
+			return true
+		}
+		detail = prefix + " is a " + refType + " reference and does not accept `" + strings.Join(extra, "`, `") + "`."
 	case guideref.MissingURL:
 		detail = prefix + " is a catalog reference and requires a `url` beginning with `md:`."
 	case guideref.MultipleNarrowings:
@@ -797,6 +829,21 @@ func validateGuideReference(reference guideReferenceModel, index int, diags *dia
 	}
 	diags.AddError("Invalid MotherDuck Guide reference", detail)
 	return false
+}
+
+func guideReferenceExtraFields(reference guideReferenceModel) []string {
+	names := []string{"url", "schema", "table", "column", "view", "macro"}
+	values := []types.String{reference.URL, reference.Schema, reference.Table, reference.Column, reference.View, reference.Macro}
+	if reference.Type.ValueString() == "catalog" {
+		names, values = []string{"uuid"}, []types.String{reference.UUID}
+	}
+	var extra []string
+	for i, value := range values {
+		if !value.IsNull() {
+			extra = append(extra, names[i])
+		}
+	}
+	return extra
 }
 
 func emptyGuideReferencesSQL() string {

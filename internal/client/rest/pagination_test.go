@@ -347,3 +347,21 @@ func TestClientListUsersRecentDiscardsListingInvalidatedByWrite(t *testing.T) {
 		t.Fatalf("listing requests = %d, want two requests after invalidation", got)
 	}
 }
+
+// Refresh treats absence from the listing as deletion, so a response without
+// the users array must not read as an empty organization.
+func TestClientListUsersRejectsMissingArray(t *testing.T) {
+	for _, body := range []string{`{}`, `{"users":null}`} {
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			_, _ = fmt.Fprint(w, body)
+		}))
+		client, err := New(server.URL, "admin")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if users, err := client.ListUsers(t.Context(), ListUsersFilter{}); err == nil {
+			t.Fatalf("ListUsers with body %s = %v, want an error", body, users)
+		}
+		server.Close()
+	}
+}

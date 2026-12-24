@@ -436,10 +436,6 @@ func stringRequiresReplace() []planmodifier.String {
 	return []planmodifier.String{stringplanmodifier.RequiresReplace()}
 }
 
-func stringRequiresReplaceIfConfigured() []planmodifier.String {
-	return []planmodifier.String{stringplanmodifier.RequiresReplaceIfConfigured()}
-}
-
 func stringUseStateForUnknown() []planmodifier.String {
 	return []planmodifier.String{stringplanmodifier.UseStateForUnknown()}
 }
@@ -467,8 +463,11 @@ func boolUseStateForUnknown() []planmodifier.Bool {
 	return []planmodifier.Bool{boolplanmodifier.UseStateForUnknown()}
 }
 
-func boolRequiresReplaceIfConfigured() []planmodifier.Bool {
-	return []planmodifier.Bool{boolplanmodifier.RequiresReplaceIfConfigured()}
+func boolOptionalComputedRequiresReplaceIfConfigured() []planmodifier.Bool {
+	return []planmodifier.Bool{
+		boolplanmodifier.UseStateForUnknown(),
+		boolplanmodifier.RequiresReplaceIfConfigured(),
+	}
 }
 
 func mapRequiresReplace() []planmodifier.Map {

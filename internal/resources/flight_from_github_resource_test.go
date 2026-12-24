@@ -43,6 +43,9 @@ func TestGitHubFlightOriginDrift(t *testing.T) {
 	if got := m.sourceFromOrigin("acme/repo", "next", "daily"); got.ValueString() != "acme/repo@next:daily" {
 		t.Fatalf("ref drift hidden: %s", got)
 	}
+	if got := (githubFlightModel{}).sourceFromOrigin("acme/repo", "", "daily"); got.ValueString() != "acme/repo:daily" {
+		t.Fatalf("source without a recorded ref = %s", got)
+	}
 	if got := m.sourceFromOrigin("", "", ""); !got.IsNull() {
 		t.Fatalf("direct update drift hidden: %s", got)
 	}

@@ -13,6 +13,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/boolplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-framework/types"
@@ -64,7 +65,7 @@ func (r *databaseResource) Schema(ctx context.Context, req resource.SchemaReques
 				Optional:            true,
 				Computed:            true,
 				MarkdownDescription: "Whether to create the database as transient. Omit for the MotherDuck default.",
-				PlanModifiers:       boolRequiresReplaceIfConfigured(),
+				PlanModifiers:       boolOptionalComputedRequiresReplaceIfConfigured(),
 			},
 			"snapshot_retention_days": schema.Int64Attribute{
 				Optional:            true,
@@ -77,7 +78,7 @@ func (r *databaseResource) Schema(ctx context.Context, req resource.SchemaReques
 				Optional:            true,
 				Computed:            true,
 				MarkdownDescription: "`default`, `ducklake`, or `iceberg`. Use `transient = true` for transient databases. An `iceberg` database registers an existing Iceberg REST catalog and needs the `iceberg` block.",
-				PlanModifiers:       stringRequiresReplaceIfConfigured(),
+				PlanModifiers:       stringOptionalComputedRequiresReplaceIfConfigured(),
 				Validators:          databaseTypeValidators(),
 			},
 			"data_path": schema.StringAttribute{
@@ -87,8 +88,8 @@ func (r *databaseResource) Schema(ctx context.Context, req resource.SchemaReques
 			},
 			"encrypted": schema.BoolAttribute{
 				Optional:            true,
-				MarkdownDescription: "DuckLake-only. When true, emits the `ENCRYPTED` database option at creation. When false, omits the option.",
-				PlanModifiers:       boolRequiresReplace(),
+				MarkdownDescription: "DuckLake-only. When true, emits the `ENCRYPTED` database option at creation. When false, omits the option, so changing between false and unset keeps the database. Any other change replaces it.",
+				PlanModifiers:       []planmodifier.Bool{boolplanmodifier.RequiresReplaceIf(databaseEncryptedReplace, databaseEncryptedReplaceDescription, databaseEncryptedReplaceDescription)},
 			},
 			"data_inlining_row_limit": schema.Int64Attribute{
 				Optional:            true,
@@ -119,6 +120,14 @@ func (r *databaseResource) Schema(ctx context.Context, req resource.SchemaReques
 			}),
 		},
 	}
+}
+
+const databaseEncryptedReplaceDescription = "Changing whether the database is created with ENCRYPTED replaces it."
+
+// Unset and false both create the database without ENCRYPTED, so moving
+// between them must not drop it.
+func databaseEncryptedReplace(_ context.Context, req planmodifier.BoolRequest, resp *boolplanmodifier.RequiresReplaceIfFuncResponse) {
+	resp.RequiresReplace = req.PlanValue.IsUnknown() || req.StateValue.ValueBool() != req.PlanValue.ValueBool()
 }
 
 // databaseDataInliningRowLimitPlanModifier replaces a DuckLake database only

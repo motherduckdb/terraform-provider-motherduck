@@ -2,6 +2,7 @@ package resources
 
 import (
 	"context"
+	stdsql "database/sql"
 	"strings"
 	"testing"
 
@@ -284,5 +285,34 @@ func TestShareCreateValidatesResolvedOptions(t *testing.T) {
 	}
 	if len(client.execs) != 0 {
 		t.Fatalf("executed SQL queries %v on invalid plan", client.execs)
+	}
+}
+
+// NULL shares everything and [] shares nothing, whatever the prior value is.
+func TestShareIncludePatternFromLiveKeepsNullAndEmptyApart(t *testing.T) {
+	null := types.ListNull(types.StringType)
+	empty := types.ListValueMust(types.StringType, []attr.Value{})
+	for _, current := range []types.List{null, empty} {
+		for _, tc := range []struct {
+			raw  stdsql.NullString
+			want types.List
+		}{
+			{stdsql.NullString{}, null},
+			{stdsql.NullString{String: "null", Valid: true}, null},
+			{stdsql.NullString{String: "[]", Valid: true}, empty},
+		} {
+			var diags diag.Diagnostics
+			if got := shareIncludePatternFromLive(context.Background(), current, tc.raw, &diags); diags.HasError() || !got.Equal(tc.want) {
+				t.Fatalf("prior %s, live %+v = %s, want %s (%v)", current, tc.raw, got, tc.want, diags)
+			}
+		}
+	}
+}
+
+func TestValidateShareIncludePatternChecksEntriesAfterUnknown(t *testing.T) {
+	var diags diag.Diagnostics
+	validateShareIncludePattern(types.ListValueMust(types.StringType, []attr.Value{types.StringUnknown(), types.StringValue("a,b")}), &diags)
+	if !diags.HasError() {
+		t.Fatal("an unknown entry must not hide a later invalid one")
 	}
 }

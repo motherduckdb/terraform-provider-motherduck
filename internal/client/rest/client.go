@@ -335,6 +335,10 @@ func (c *Client) ListUsers(ctx context.Context, filter ListUsersFilter) ([]User,
 		if err := c.do(ctx, http.MethodGet, path, nil, &out); err != nil {
 			return nil, "", err
 		}
+		// A response without the array is malformed, not an empty organization.
+		if out.Users == nil {
+			return nil, "", errors.New("decoding MotherDuck API response: expected a users array")
+		}
 		return out.Users, out.NextPageToken, nil
 	})
 	if err != nil {

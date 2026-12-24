@@ -482,6 +482,11 @@ func (c *contractSQL) Exec(_ context.Context, query string, args ...any) error {
 			return errors.New("share does not exist")
 		}
 		c.ownedShare[5] = `["main.*"]`
+	case `ALTER SHARE "contract_share" SET INCLUDE_PATTERN ''`:
+		if c.ownedShare == nil {
+			return errors.New("share does not exist")
+		}
+		c.ownedShare[5] = `[]`
 	case `ALTER SHARE "contract_share" RESET INCLUDE_PATTERN`:
 		if c.ownedShare == nil {
 			return errors.New("share does not exist")
@@ -489,7 +494,7 @@ func (c *contractSQL) Exec(_ context.Context, query string, args ...any) error {
 		c.ownedShare[5] = nil
 	case `DROP SHARE IF EXISTS "contract_share"`:
 		c.ownedShare = nil
-	case "USE memory":
+	case "USE memory.main":
 	default:
 		return fmt.Errorf("unexpected SQL exec %q", query)
 	}

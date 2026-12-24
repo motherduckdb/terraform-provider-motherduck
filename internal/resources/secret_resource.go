@@ -284,6 +284,18 @@ func (r *secretResource) writeSecret(ctx context.Context, getter stateGetter, co
 			flightParamsValue = flightParamsWO
 		}
 	}
+	paramsName, flightParamsName := "params", "flight_params"
+	if plan.Params.IsNull() && !paramsValue.IsNull() {
+		paramsName = "params_wo"
+	}
+	if plan.FlightParams.IsNull() && !flightParamsValue.IsNull() {
+		flightParamsName = "flight_params_wo"
+	}
+	validateSecretParamsNotNull(paramsName, paramsValue, "Invalid MotherDuck secret parameter", diags)
+	validateSecretParamsNotNull(flightParamsName, flightParamsValue, "Invalid MotherDuck Flights secret parameter", diags)
+	if diags.HasError() {
+		return
+	}
 	params := map[string]string{}
 	if !paramsValue.IsNull() {
 		diags.Append(paramsValue.ElementsAs(ctx, &params, false)...)
@@ -398,12 +410,15 @@ func validateSecretConfig(config secretModel, diags *diag.Diagnostics) {
 	validateSecretWriteOnly(config.Params, config.ParamsWO, config.FlightParams, config.FlightParamsWO, config.ParamsWOVersion, diags)
 	// The write-only arguments carry the same content as their stored
 	// forms, so the remaining checks read whichever one is set.
-	if config.Params.IsNull() {
-		config.Params = config.ParamsWO
+	paramsName, flightParamsName := "params", "flight_params"
+	if config.Params.IsNull() && !config.ParamsWO.IsNull() {
+		config.Params, paramsName = config.ParamsWO, "params_wo"
 	}
-	if config.FlightParams.IsNull() {
-		config.FlightParams = config.FlightParamsWO
+	if config.FlightParams.IsNull() && !config.FlightParamsWO.IsNull() {
+		config.FlightParams, flightParamsName = config.FlightParamsWO, "flight_params_wo"
 	}
+	validateSecretParamsNotNull(paramsName, config.Params, "Invalid MotherDuck secret parameter", diags)
+	validateSecretParamsNotNull(flightParamsName, config.FlightParams, "Invalid MotherDuck Flights secret parameter", diags)
 	values := secretValidationValues{}
 	if !config.Params.IsNull() && !config.Params.IsUnknown() {
 		values.ParamKeys = slices.Sorted(maps.Keys(config.Params.Elements()))
@@ -413,6 +428,17 @@ func validateSecretConfig(config secretModel, diags *diag.Diagnostics) {
 	}
 	validateSecretValues(values, diags)
 	validateFlightSecretConfig(config, diags)
+}
+
+// validateSecretParamsNotNull rejects null values, which cannot be written to
+// CREATE SECRET. The diagnostic names the argument the user set.
+func validateSecretParamsNotNull(argument string, params types.Map, summary string, diags *diag.Diagnostics) {
+	elements := params.Elements()
+	for _, key := range slices.Sorted(maps.Keys(elements)) {
+		if elements[key].IsNull() {
+			diags.AddAttributeError(path.Root(argument).AtMapKey(key), summary, fmt.Sprintf("Values in `%s` must not be null. Remove the entry to leave the parameter unset.", argument))
+		}
+	}
 }
 
 // validateSecretWriteOnly checks the write-only arguments against their
@@ -475,9 +501,6 @@ func validateFlightSecretConfig(config secretModel, diags *diag.Diagnostics) {
 		values.FlightParamsKnown = true
 		values.FlightParamKeys = slices.Sorted(maps.Keys(elements))
 		for _, key := range values.FlightParamKeys {
-			if value, ok := elements[key].(types.String); ok && value.IsNull() {
-				diags.AddAttributeError(path.Root("flight_params").AtMapKey(key), "Invalid MotherDuck Flights secret parameter", "Flights secret parameter values must not be null.")
-			}
 			if slices.Contains(flightReservedParamNames, key) {
 				diags.AddAttributeWarning(path.Root("flight_params").AtMapKey(key), "Reserved MotherDuck Flights parameter name",
 					fmt.Sprintf("MotherDuck sets %s for every Flight run, so a Flight that attaches this secret receives this value only as <secret name>_%s.", key, key))

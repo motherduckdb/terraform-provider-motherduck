@@ -8,7 +8,9 @@ import (
 
 	_ "github.com/duckdb/duckdb-go/v2"
 
+	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
+	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/motherduckdb/terraform-provider-motherduck/internal/providerctx"
 	"github.com/motherduckdb/terraform-provider-motherduck/internal/sqlbuild"
@@ -198,6 +200,26 @@ func TestRenderSecretScopeMatchesDuckDBListCast(t *testing.T) {
 		}
 		if got != live {
 			t.Fatalf("rendered scope %q = %q, but duckdb_secrets() reports %q", scope, got, live)
+		}
+	}
+}
+
+func TestValidateSecretConfigRejectsNullValues(t *testing.T) {
+	values := types.MapValueMust(types.StringType, map[string]attr.Value{"key_id": types.StringNull()})
+	for name, model := range map[string]secretModel{
+		"params":           {Type: types.StringValue("s3"), Params: values},
+		"params_wo":        {Type: types.StringValue("s3"), ParamsWO: values, ParamsWOVersion: types.Int64Value(1)},
+		"flight_params":    {Type: types.StringValue("flights"), FlightParams: values},
+		"flight_params_wo": {Type: types.StringValue("flights"), FlightParamsWO: values, ParamsWOVersion: types.Int64Value(1)},
+	} {
+		var diags diag.Diagnostics
+		validateSecretConfig(model, &diags)
+		want := path.Root(name).AtMapKey("key_id")
+		if len(diags.Errors()) != 1 {
+			t.Fatalf("%s diagnostics = %v, want one error", name, diags)
+		}
+		if withPath, ok := diags.Errors()[0].(diag.DiagnosticWithPath); !ok || !withPath.Path().Equal(want) {
+			t.Fatalf("%s diagnostics = %v, want an error at %s", name, diags, want)
 		}
 	}
 }
