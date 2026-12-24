@@ -23,7 +23,7 @@ including child modules. Otherwise Terraform can look for `hashicorp/motherduck`
 
 | Intent | Terraform block | Example |
 | --- | --- | --- |
-| Check who is connected | `data "motherduck_current_user"` | [Read-only identity check](https://github.com/motherduckdb/terraform-provider-motherduck/tree/v0.4.8/examples/identity-check) |
+| Check who is connected | `data "motherduck_current_user"` | [Read-only identity check](https://github.com/motherduckdb/terraform-provider-motherduck/tree/v0.4.10/examples/identity-check) |
 | Look up a required database | `data "motherduck_database"` | [Fail if it is missing](../data-sources/database.md) |
 | Find zero or more databases | `data "motherduck_databases"` | [Filter the catalog](../data-sources/databases.md) |
 | Add a table without adopting the database | `data "motherduck_database"` and `resource "motherduck_table"` | [Test with a mock writer](existing-database.md) |
