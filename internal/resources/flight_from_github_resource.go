@@ -468,7 +468,7 @@ func (m githubFlightModel) sourceFromOrigin(repo, ref, folder string) types.Stri
 	switch {
 	case configuredRef != "" && sameGitHubRef(configuredRef, ref):
 		spec += "@" + configuredRef
-	case configuredRef != "" || configuredRepo == "" || changedRef:
+	case ref != "" && (configuredRef != "" || configuredRepo == "" || changedRef):
 		spec += "@" + ref
 	}
 	if folder != "" {

@@ -406,5 +406,7 @@ func resetDefaultDatabaseIfCurrent(ctx context.Context, client providerctx.SQLCl
 	if err != nil || !strings.EqualFold(current, database) {
 		return
 	}
-	_ = client.Exec(ctx, "USE memory")
+	// A one-part USE prefers a schema of the current database, so a schema
+	// named memory would keep the database selected and block its drop.
+	_ = client.Exec(ctx, "USE memory.main")
 }

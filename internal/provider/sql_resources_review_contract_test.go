@@ -229,3 +229,41 @@ resource "terraform_data" "type" {
 		},
 	})
 }
+
+// A share that must expose nothing reads as drift once its filter is reset
+// outside Terraform, because the share then exposes the whole database.
+func TestContractShareEmptyIncludePatternDetectsReset(t *testing.T) {
+	sqlClient := newContractSQL()
+	config := contractProviderConfig("http://127.0.0.1") + `
+resource "motherduck_share" "test" {
+  name            = "contract_share"
+  source_database = "analytics"
+  include_pattern = []
+}
+`
+	resource.UnitTest(t, resource.TestCase{
+		ProtoV6ProviderFactories: contractProviderFactories(sqlClient),
+		Steps: []resource.TestStep{
+			{Config: contractProviderConfig("http://127.0.0.1") + contractShareConfig},
+			{
+				Config: config,
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PostApplyPostRefresh: []plancheck.PlanCheck{plancheck.ExpectEmptyPlan()},
+				},
+			},
+			{
+				PreConfig: func() {
+					if err := sqlClient.Exec(context.Background(), `ALTER SHARE "contract_share" RESET INCLUDE_PATTERN`); err != nil {
+						t.Fatal(err)
+					}
+				},
+				Config: config,
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply:             []plancheck.PlanCheck{plancheck.ExpectResourceAction("motherduck_share.test", plancheck.ResourceActionUpdate)},
+					PostApplyPostRefresh: []plancheck.PlanCheck{plancheck.ExpectEmptyPlan()},
+				},
+				Check: resource.TestCheckResourceAttr("motherduck_share.test", "include_pattern.#", "0"),
+			},
+		},
+	})
+}

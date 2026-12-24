@@ -10,8 +10,10 @@ import (
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
+	"github.com/hashicorp/terraform-plugin-testing/knownvalue"
 	"github.com/hashicorp/terraform-plugin-testing/plancheck"
 	"github.com/hashicorp/terraform-plugin-testing/terraform"
+	"github.com/hashicorp/terraform-plugin-testing/tfjsonpath"
 	mdsql "github.com/motherduckdb/terraform-provider-motherduck/internal/client/sql"
 )
 
@@ -19,6 +21,7 @@ const (
 	ducklakeContractCreateUnset = `CREATE DATABASE "contract_database" (TYPE DUCKLAKE)`
 	ducklakeContractCreate25    = `CREATE DATABASE "contract_database" (TYPE DUCKLAKE, DATA_INLINING_ROW_LIMIT 25)`
 	ducklakeContractCreate50    = `CREATE DATABASE "contract_database" (TYPE DUCKLAKE, DATA_INLINING_ROW_LIMIT 50)`
+	ducklakeContractEncrypted   = `CREATE DATABASE "contract_database" (TYPE DUCKLAKE, ENCRYPTED)`
 	ducklakeContractDrop        = `DROP DATABASE IF EXISTS "contract_database"`
 )
 
@@ -35,7 +38,7 @@ func (c *databaseDuckLakeSQL) Exec(ctx context.Context, query string, args ...an
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	switch query {
-	case ducklakeContractCreateUnset, ducklakeContractCreate25, ducklakeContractCreate50:
+	case ducklakeContractCreateUnset, ducklakeContractCreate25, ducklakeContractCreate50, ducklakeContractEncrypted:
 		if c.exists {
 			return fmt.Errorf("duplicate database create")
 		}
@@ -43,7 +46,7 @@ func (c *databaseDuckLakeSQL) Exec(ctx context.Context, query string, args ...an
 		c.creates = append(c.creates, query)
 	case ducklakeContractDrop:
 		c.exists = false
-	case "USE memory":
+	case "USE memory.main":
 	default:
 		return fmt.Errorf("unexpected SQL exec %q", query)
 	}
@@ -196,6 +199,49 @@ resource "motherduck_database" "test" {
 					resource.TestCheckNoResourceAttr("motherduck_database.test", "data_inlining_row_limit"),
 					drops(1),
 				),
+			},
+		},
+	})
+}
+
+// Unset and false both create the database without ENCRYPTED, so moving
+// between them must keep the database and its data. The computed options must
+// keep their values in the in-place plan.
+func TestContractDuckLakeEncryptedFalseKeepsDatabase(t *testing.T) {
+	client := &databaseDuckLakeSQL{contractSQL: newContractSQL()}
+	unset := contractProviderConfig("http://127.0.0.1") + `
+resource "motherduck_database" "test" {
+  name          = "contract_database"
+  database_type = "ducklake"
+}
+`
+	disabled := strings.Replace(unset, "\"ducklake\"\n", "\"ducklake\"\n  encrypted = false\n", 1)
+	enabled := strings.Replace(disabled, "encrypted = false", "encrypted = true", 1)
+	inPlace := resource.ConfigPlanChecks{
+		PreApply: []plancheck.PlanCheck{
+			plancheck.ExpectResourceAction("motherduck_database.test", plancheck.ResourceActionUpdate),
+			plancheck.ExpectKnownValue("motherduck_database.test", tfjsonpath.New("transient"), knownvalue.Bool(false)),
+		},
+		PostApplyPostRefresh: []plancheck.PlanCheck{plancheck.ExpectEmptyPlan()},
+	}
+	resource.UnitTest(t, resource.TestCase{
+		ProtoV6ProviderFactories: contractProviderFactories(client),
+		CheckDestroy: func(*terraform.State) error {
+			want := []string{ducklakeContractCreateUnset, ducklakeContractEncrypted}
+			if strings.Join(client.creates, "\n") != strings.Join(want, "\n") {
+				return fmt.Errorf("creates = %q, want %q", client.creates, want)
+			}
+			return nil
+		},
+		Steps: []resource.TestStep{
+			{Config: unset},
+			{Config: disabled, ConfigPlanChecks: inPlace},
+			{Config: unset, ConfigPlanChecks: inPlace},
+			{
+				Config: enabled,
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{plancheck.ExpectResourceAction("motherduck_database.test", plancheck.ResourceActionReplace)},
+				},
 			},
 		},
 	})

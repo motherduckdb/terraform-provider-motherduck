@@ -45,7 +45,8 @@ and does not require replacing the Terraform resource.
 
 Import uses the database name. Public catalogs do not reconstruct DuckLake
 `data_path`, `encrypted`, or `data_inlining_row_limit`. Omit `data_path` and
-`encrypted` after import unless replacement is intentional. A
+`encrypted = true` after import unless replacement is intentional.
+`encrypted = false` means the same as leaving it unset and keeps the database. A
 `data_inlining_row_limit` added after import is recorded without replacement.
 
 ## Iceberg catalogs

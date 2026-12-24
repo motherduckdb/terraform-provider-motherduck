@@ -260,3 +260,31 @@ func TestGuideRemoteDeletion(t *testing.T) {
 		})
 	}
 }
+
+func TestValidateGuideReferencesConfig(t *testing.T) {
+	const uuid = "123e4567-e89b-42d3-a456-426614174000"
+	tests := map[string]struct {
+		reference guideReferenceModel
+		wantErr   bool
+	}{
+		"catalog":              {guideReferenceModel{Type: types.StringValue("catalog"), URL: types.StringValue("md:db")}, false},
+		"dive":                 {guideReferenceModel{Type: types.StringValue("dive"), UUID: types.StringValue(uuid)}, false},
+		"dive without uuid":    {guideReferenceModel{Type: types.StringValue("dive")}, true},
+		"dive with url":        {guideReferenceModel{Type: types.StringValue("dive"), UUID: types.StringValue(uuid), URL: types.StringValue("md:db")}, true},
+		"catalog with uuid":    {guideReferenceModel{Type: types.StringValue("catalog"), URL: types.StringValue("md:db"), UUID: types.StringValue(uuid)}, true},
+		"unknown is not final": {guideReferenceModel{Type: types.StringValue("dive"), UUID: types.StringUnknown()}, false},
+	}
+	for name, tc := range tests {
+		t.Run(name, func(t *testing.T) {
+			value, valueDiags := types.ListValueFrom(context.Background(), types.ObjectType{AttrTypes: guideReferenceAttrTypes()}, []guideReferenceModel{tc.reference})
+			if valueDiags.HasError() {
+				t.Fatal(valueDiags)
+			}
+			var diags diag.Diagnostics
+			validateGuideReferencesConfig(context.Background(), value, &diags)
+			if diags.HasError() != tc.wantErr {
+				t.Fatalf("diagnostics = %v, want error %t", diags, tc.wantErr)
+			}
+		})
+	}
+}

@@ -199,7 +199,7 @@ func (c *caseCatalogSQL) Exec(_ context.Context, query string, args ...any) erro
 		return db, spelling, nil
 	}
 	switch {
-	case query == "USE memory":
+	case query == "USE memory.main":
 	case strings.HasPrefix(query, "CREATE DATABASE "):
 		if _, ok := c.databases[strings.ToLower(ids[0])]; ok {
 			return errors.New(`Binder Error: Failed to create database: database with name "` + ids[0] + `" already exists`)

@@ -45,7 +45,8 @@ and does not require replacing the Terraform resource.
 
 Import uses the database name. Public catalogs do not reconstruct DuckLake
 `data_path`, `encrypted`, or `data_inlining_row_limit`. Omit `data_path` and
-`encrypted` after import unless replacement is intentional. A
+`encrypted = true` after import unless replacement is intentional.
+`encrypted = false` means the same as leaving it unset and keeps the database. A
 `data_inlining_row_limit` added after import is recorded without replacement.
 
 ## Iceberg catalogs
@@ -142,7 +143,7 @@ resource "motherduck_database" "lakehouse" {
 - `data_inlining_row_limit` (Number) DuckLake-only. Maximum number of rows an insert can keep inline in the DuckLake catalog instead of writing a data file. Emits the `DATA_INLINING_ROW_LIMIT` database option at creation. MotherDuck accepts this option only when creating a DuckLake database and does not report it back, so Terraform keeps the configured value. Changing a recorded value replaces the database. Adding it to a database whose state has no recorded value, such as an imported database or one created by an earlier provider release, records the value in place without SQL and does not verify it. Removing it keeps the database.
 - `data_path` (String) DuckLake-only non-empty data path used when creating the database.
 - `database_type` (String) `default`, `ducklake`, or `iceberg`. Use `transient = true` for transient databases. An `iceberg` database registers an existing Iceberg REST catalog and needs the `iceberg` block.
-- `encrypted` (Boolean) DuckLake-only. When true, emits the `ENCRYPTED` database option at creation. When false, omits the option.
+- `encrypted` (Boolean) DuckLake-only. When true, emits the `ENCRYPTED` database option at creation. When false, omits the option, so changing between false and unset keeps the database. Any other change replaces it.
 - `iceberg` (Attributes) Options for an Iceberg REST catalog database. Required when `database_type = "iceberg"` and invalid otherwise. MotherDuck does not report these options back, so Terraform keeps the configured values and does not detect changes made outside Terraform. Removing the whole block together with `database_type` keeps the database and stops managing its options. Catalog credentials belong in a `motherduck_secret`, not here. (see [below for nested schema](#nestedatt--iceberg))
 - `snapshot_retention_days` (Number) Historical snapshot retention in days. Must be nonnegative. MotherDuck enforces any account-specific upper bound.
 - `timeouts` (Attributes) Optional operation timeouts. Values use Go duration syntax such as `30s`, `10m`, or `1h`. (see [below for nested schema](#nestedatt--timeouts))

@@ -309,3 +309,67 @@ func TestParseColumnType(t *testing.T) {
 		t.Fatalf("decimal field type = %+v", inner.field("d"))
 	}
 }
+
+// A schema of the current database hides a database of the same name from a
+// one-part USE.
+func TestWithDatabaseUseSelectsDatabaseHiddenBySchema(t *testing.T) {
+	client := newEmbeddedClient(t)
+	for _, query := range []string{
+		"ATTACH ':memory:' AS warehouse", "ATTACH ':memory:' AS sales",
+		"CREATE SCHEMA warehouse.sales", "CREATE SCHEMA sales.warehouse", "USE warehouse.main",
+	} {
+		if err := client.Exec(t.Context(), query); err != nil {
+			t.Fatal(err)
+		}
+	}
+	err := client.WithDatabaseUse(t.Context(), "sales", func(exec func(string, ...any) error) error {
+		return exec("CREATE TABLE marker (id INTEGER)")
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	database, err := client.ScalarString(t.Context(), "SELECT database_name FROM duckdb_tables() WHERE table_name = 'marker'")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if database != "sales" {
+		t.Fatalf("statement ran in database %q, want sales", database)
+	}
+	// sales has a schema named warehouse, so the restore meets the same hazard.
+	current, err := client.ScalarString(t.Context(), "SELECT current_database()")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if current != "warehouse" {
+		t.Fatalf("restored database = %q, want warehouse", current)
+	}
+}
+
+// A new connection starts in the memory database, whose schemas can hide the
+// default database.
+func TestReplacementConnectionSelectsDefaultDatabaseHiddenBySchema(t *testing.T) {
+	duckdbConnector, err := duckdb.NewConnector("", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	initializer := &oneTimeInitializer{queries: []string{"ATTACH ':memory:' AS sales", "CREATE SCHEMA memory.sales", "USE sales.main"}}
+	db := stdsql.OpenDB(&contextConnector{Connector: duckdbConnector, initialize: initializer.run})
+	t.Cleanup(func() { _ = db.Close() })
+	db.SetMaxOpenConns(1)
+	client := &Client{db: db}
+	for attempt := range 2 {
+		current, err := client.ScalarString(t.Context(), "SELECT current_database()")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if current != "sales" {
+			t.Fatalf("attempt %d current_database() = %q, want sales", attempt, current)
+		}
+		conn, err := db.Conn(t.Context())
+		if err != nil {
+			t.Fatal(err)
+		}
+		_ = conn.Raw(func(any) error { return driver.ErrBadConn })
+		_ = conn.Close()
+	}
+}

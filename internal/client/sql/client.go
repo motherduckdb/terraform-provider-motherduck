@@ -134,7 +134,18 @@ func (i *oneTimeInitializer) run(ctx context.Context, execer driver.ExecerContex
 		if i.defaultDatabase == "" {
 			return nil
 		}
-		if _, err := execer.ExecContext(initCtx, "USE "+sqlbuild.QuoteIdentifier(i.defaultDatabase), nil); err != nil {
+		exec := func(query string) error {
+			_, err := execer.ExecContext(initCtx, query, nil)
+			return err
+		}
+		current := func() (string, error) {
+			queryer, ok := execer.(driver.QueryerContext)
+			if !ok {
+				return "", errors.New("connection cannot run queries")
+			}
+			return currentDatabase(initCtx, queryer)
+		}
+		if err := useDatabase(i.defaultDatabase, exec, current); err != nil {
 			if isMissingUseTarget(err) {
 				// The default database was dropped after boot, for example by
 				// destroying the motherduck_database that the provider
@@ -182,6 +193,26 @@ func (i *oneTimeInitializer) run(ctx context.Context, execer driver.ExecerContex
 	}
 	i.initialized = true
 	return nil
+}
+
+// useDatabase selects a database. DuckDB resolves a one-part USE name to a
+// schema of the current database before a database, so USE "sales" can stay in
+// the current database when it has a schema named sales. The two-part form names
+// the database, but it needs the main schema, which an Iceberg catalog can
+// lack, so it runs only when the short form missed.
+func useDatabase(database string, exec func(string) error, current func() (string, error)) error {
+	name := sqlbuild.QuoteIdentifier(database)
+	if err := exec("USE " + name); err != nil {
+		return err
+	}
+	selected, err := current()
+	if err != nil {
+		return fmt.Errorf("read current database: %w", err)
+	}
+	if strings.EqualFold(selected, database) {
+		return nil
+	}
+	return exec("USE " + name + ".main")
 }
 
 // isMissingUseTarget reports whether a USE statement failed because its
@@ -438,11 +469,16 @@ func (c *Client) WithDatabaseUse(ctx context.Context, database string, fn func(e
 		_ = conn.Close()
 	}()
 
+	use := func(ctx context.Context, database string) error {
+		return useDatabase(database,
+			func(query string) error { return execOn(ctx, conn, query) },
+			func() (string, error) { return scalarStringOn(ctx, conn, "SELECT current_database()") })
+	}
 	previous, err := scalarStringOn(ctx, conn, "SELECT current_database()")
 	if err != nil {
 		return fmt.Errorf("read current database: %w", err)
 	}
-	if err := execOn(ctx, conn, "USE "+sqlbuild.QuoteIdentifier(database)); err != nil {
+	if err := use(ctx, database); err != nil {
 		discard = true
 		return c.statementError(parent, ctx, err)
 	}
@@ -455,7 +491,7 @@ func (c *Client) WithDatabaseUse(ctx context.Context, database string, fn func(e
 	// Restoration must survive cancellation of the operation that changed USE.
 	restoreCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 30*time.Second)
 	defer cancel()
-	restoreErr := execOn(restoreCtx, conn, "USE "+sqlbuild.QuoteIdentifier(previous))
+	restoreErr := use(restoreCtx, previous)
 	if restoreErr != nil {
 		return errors.Join(runErr, fmt.Errorf("restore previous database %q: %w", previous, restoreErr))
 	}
