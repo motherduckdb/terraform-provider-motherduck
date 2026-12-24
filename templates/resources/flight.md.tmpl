@@ -21,6 +21,8 @@ use [Blueprints](../guides/blueprints-deployment.md).
 
 For a folder that MotherDuck reads directly from GitHub, use
 [motherduck_flight_from_github](flight_from_github.md) as the sole owner.
+Do not link a Flight managed here to GitHub in the MotherDuck app. A link takes
+over the source, and MotherDuck then refuses source updates from Terraform.
 Use [motherduck_flight_usage](../data-sources/flight_usage.md) to track Flight
 hours by run.
 

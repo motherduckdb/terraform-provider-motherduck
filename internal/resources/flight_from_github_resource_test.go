@@ -51,6 +51,43 @@ func TestGitHubFlightOriginDrift(t *testing.T) {
 	}
 }
 
+func TestGitHubFlightRefs(t *testing.T) {
+	for _, tc := range []struct {
+		a, b string
+		want bool
+	}{
+		{"main", "main", true},
+		{"main", "refs/heads/main", true},
+		{"refs/tags/v2", "v2", true},
+		{"refs/heads/v2", "refs/tags/v2", false},
+		{"main", "refs/heads/next", false},
+		{"", "refs/heads/main", false},
+	} {
+		if got := sameGitHubRef(tc.a, tc.b); got != tc.want {
+			t.Errorf("sameGitHubRef(%q, %q) = %t, want %t", tc.a, tc.b, got, tc.want)
+		}
+	}
+	for ref, want := range map[string]bool{
+		"": true, "main": true, "refs/tags/v2": true, "abc1234": true,
+		"refs/pull/1/head": false, "refs/heads/": false, "0123456789abcdef0123456789abcdef01234567": false,
+	} {
+		if got := linkableGitHubRef(ref); got != want {
+			t.Errorf("linkableGitHubRef(%q) = %t, want %t", ref, got, want)
+		}
+	}
+	for configured, want := range map[string]string{
+		"acme/repo@main:daily":            "acme/repo@main:daily",
+		"acme/repo:daily":                 "acme/repo:daily",
+		"acme/repo@refs/heads/main:daily": "acme/repo@refs/heads/main:daily",
+		"acme/repo@next:daily":            "acme/repo@refs/heads/main:daily",
+	} {
+		m := githubFlightModel{GitHub: types.StringValue(configured), ResolvedRef: types.StringValue("main")}
+		if got := m.sourceFromOrigin("acme/repo", "refs/heads/main", "daily"); got.ValueString() != want {
+			t.Errorf("source for %q = %s, want %q", configured, got, want)
+		}
+	}
+}
+
 func TestGitHubFlightCreateFailures(t *testing.T) {
 	for _, tc := range []struct {
 		name, folder, missing string

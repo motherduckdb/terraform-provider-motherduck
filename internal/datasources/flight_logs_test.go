@@ -4,6 +4,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-framework/types"
@@ -34,6 +35,12 @@ func TestFlightLogsQueryPagesOnServer(t *testing.T) {
 		{"zero limit", func(m *rowsModel) { m.Limit = types.Int64Value(0) }, prefix + `"limit" := 1, ` + ids + " LIMIT 0"},
 		// MotherDuck rejects offset without limit, so skip lines in SQL.
 		{"offset only", func(m *rowsModel) { m.Offset = types.Int64Value(5) }, prefix + ids + " ORDER BY line_number OFFSET 5"},
+		{"filter", func(m *rowsModel) {
+			m.Filter = types.ListValueMust(types.StringType, []attr.Value{types.StringValue("it's"), types.StringValue("ERROR")})
+			m.AfterLineNumber = types.Int64Value(0)
+			m.WithMarkers = types.BoolValue(true)
+			m.Limit = types.Int64Value(10)
+		}, prefix + `"filter" := ['it''s', 'ERROR'], "limit" := 10, after_line_number := 0, ` + strings.TrimSuffix(ids, ")") + ", with_markers := true)"},
 		{"unknown limit", func(m *rowsModel) { m.Limit = types.Int64Unknown() }, prefix + ids},
 	}
 	for _, tc := range cases {
@@ -43,6 +50,35 @@ func TestFlightLogsQueryPagesOnServer(t *testing.T) {
 			got, err := findSpec(t, "flight_logs").build(model)
 			if err != nil || got != tc.want {
 				t.Fatalf("build = %q, %v, want %q", got, err, tc.want)
+			}
+		})
+	}
+}
+
+func TestFlightLogScanValidation(t *testing.T) {
+	filter := types.ListValueMust(types.StringType, []attr.Value{types.StringValue("ERROR")})
+	for _, tc := range []struct {
+		name, attribute string
+		model           rowsModel
+	}{
+		{"filter with a limit", "", rowsModel{Filter: filter, Limit: types.Int64Value(5), Order: types.StringValue("asc")}},
+		{"tail without a scan", "", rowsModel{Limit: types.Int64Value(5), Offset: types.Int64Value(1), Order: types.StringValue("desc")}},
+		{"unknown filter", "", rowsModel{Filter: types.ListUnknown(types.StringType), Order: types.StringValue("desc")}},
+		{"unknown filter value", "", rowsModel{Filter: types.ListValueMust(types.StringType, []attr.Value{types.StringUnknown()})}},
+		{"empty filter", "filter", rowsModel{Filter: types.ListValueMust(types.StringType, []attr.Value{})}},
+		{"empty string", "filter", rowsModel{Filter: types.ListValueMust(types.StringType, []attr.Value{types.StringValue("")})}},
+		{"null string", "filter", rowsModel{Filter: types.ListValueMust(types.StringType, []attr.Value{types.StringNull()})}},
+		{"filter from the end", "order", rowsModel{Filter: filter, Order: types.StringValue("desc")}},
+		{"cursor from the end", "order", rowsModel{AfterLineNumber: types.Int64Value(0), Order: types.StringValue("desc")}},
+		{"cursor with an offset", "offset", rowsModel{AfterLineNumber: types.Int64Value(9), Offset: types.Int64Value(1)}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			got := ""
+			if err := validateFlightLogScan(tc.model); err != nil {
+				got = err.attribute
+			}
+			if got != tc.attribute {
+				t.Fatalf("invalid attribute = %q, want %q", got, tc.attribute)
 			}
 		})
 	}

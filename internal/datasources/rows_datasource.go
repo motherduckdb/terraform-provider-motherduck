@@ -64,6 +64,9 @@ type rowsModel struct {
 	Limit            types.Int64  `tfsdk:"limit"`
 	Offset           types.Int64  `tfsdk:"offset"`
 	Order            types.String `tfsdk:"order"`
+	Filter           types.List   `tfsdk:"filter"`
+	AfterLineNumber  types.Int64  `tfsdk:"after_line_number"`
+	WithMarkers      types.Bool   `tfsdk:"with_markers"`
 	IncludeOrgShares types.Bool   `tfsdk:"include_org_shares"`
 	OwnerOnly        types.Bool   `tfsdk:"owner_only"`
 	IncludeHistory   types.Bool   `tfsdk:"include_history"`
@@ -406,6 +409,12 @@ func rowAttribute(name string, required bool) schema.Attribute {
 		return rowInt64Attribute(required, []validator.Int64{tfvalidators.Int64Range("MotherDuck data source version", 1, maxInteger)}, "Version number to read. Must be between 1 and 2147483647. Reads the current version when unset.")
 	case "order":
 		return rowStringAttribute(required, flightLogOrderValidators(), "Which end of the Flight run log `limit` counts from. `asc`, the default, reads from the first line. `desc` reads the most recent lines. Lines are always returned in ascending line order. Applies only when `limit` is set.")
+	case "filter":
+		return schema.ListAttribute{Optional: true, ElementType: types.StringType, MarkdownDescription: "Return only lines that contain at least one of these strings, reading the log from the start. Matching is case-sensitive. Must not be empty or contain empty strings. Conflicts with `offset` and `order = \"desc\"`."}
+	case "after_line_number":
+		return rowInt64Attribute(required, []validator.Int64{tfvalidators.Int64Min("MotherDuck Flight log line number", 0)}, "Return only lines after this `line_number`, reading forward. Conflicts with `offset` and `order = \"desc\"`.")
+	case "with_markers":
+		return schema.BoolAttribute{Optional: true, MarkdownDescription: "Keep the empty marker rows that end a read with `filter` or `after_line_number`. A final marker that repeats the previous row's `line_number` means the read stopped early. Read again with `after_line_number` set to that number. Defaults to false."}
 	case "dive_id":
 		return rowStringAttribute(required, uuidValidators(), "Dive ID. Must be a UUID with no leading or trailing whitespace.")
 	case "flight_id":
@@ -552,6 +561,12 @@ func (m *rowsModel) attribute(name string) attr.Value {
 		return &m.Offset
 	case "order":
 		return &m.Order
+	case "filter":
+		return &m.Filter
+	case "after_line_number":
+		return &m.AfterLineNumber
+	case "with_markers":
+		return &m.WithMarkers
 	case "include_org_shares":
 		return &m.IncludeOrgShares
 	case "owner_only":

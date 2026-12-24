@@ -4,6 +4,10 @@ Each release has a versioned notes file under `release-notes/`, which is also th
 body of the matching [GitHub release](https://github.com/motherduckdb/terraform-provider-motherduck/releases).
 This index lists the headline change for every release.
 
+## v0.4.9
+
+Link a Flight to a GitHub branch or tag so that MotherDuck syncs it after each push, and search Flight run logs by text. Flights linked in the MotherDuck app no longer plan an update that MotherDuck refuses. See [what changed and how to upgrade](release-notes/v0.4.9.md).
+
 ## v0.4.8
 
 Table updates stop before dropping columns added after planning. Snapshot renames use the recorded ID, and a case-only Flight UUID change keeps the existing run. See [what changed and how to upgrade](release-notes/v0.4.8.md).

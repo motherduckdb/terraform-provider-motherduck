@@ -5,6 +5,7 @@ import (
 	"fmt"
 
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
+	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/motherduckdb/terraform-provider-motherduck/internal/sqlbuild"
 )
 
@@ -24,6 +25,19 @@ func flightLogsQuery(m rowsModel) (string, error) {
 	if !m.Order.IsNull() && !m.Order.IsUnknown() {
 		args[`"order"`] = sqlbuild.StringLiteral(m.Order.ValueString())
 	}
+	if !m.Filter.IsNull() && !m.Filter.IsUnknown() {
+		filter, err := flightLogFilter(m)
+		if err != nil {
+			return "", err
+		}
+		args[`"filter"`] = sqlbuild.ListLiteral(filter)
+	}
+	if !m.AfterLineNumber.IsNull() && !m.AfterLineNumber.IsUnknown() {
+		args["after_line_number"] = fmt.Sprintf("%d", m.AfterLineNumber.ValueInt64())
+	}
+	if m.WithMarkers.ValueBool() {
+		args["with_markers"] = "true"
+	}
 	limited := !m.Limit.IsNull() && !m.Limit.IsUnknown()
 	offset := !m.Offset.IsNull() && !m.Offset.IsUnknown()
 	suffix := ""
@@ -40,6 +54,45 @@ func flightLogsQuery(m rowsModel) (string, error) {
 		suffix = fmt.Sprintf(" ORDER BY line_number OFFSET %d", m.Offset.ValueInt64())
 	}
 	return "SELECT * FROM MD_GET_FLIGHT_LOGS" + sqlbuild.NamedArgs(args) + suffix, nil
+}
+
+func flightLogFilter(m rowsModel) ([]string, error) {
+	filter := make([]string, 0, len(m.Filter.Elements()))
+	for _, element := range m.Filter.Elements() {
+		text, ok := element.(types.String)
+		if !ok || text.IsUnknown() {
+			continue
+		}
+		if text.ValueString() == "" {
+			return nil, fmt.Errorf("filter must not contain null or empty strings")
+		}
+		filter = append(filter, text.ValueString())
+	}
+	if len(m.Filter.Elements()) == 0 {
+		return nil, fmt.Errorf("filter must contain at least one string. Omit it to read every line")
+	}
+	return filter, nil
+}
+
+// validateFlightLogScan checks what MotherDuck rejects for a forward read.
+func validateFlightLogScan(m rowsModel) *attributeConfigError {
+	const summary = "Invalid MotherDuck Flight log filter"
+	filtered := !m.Filter.IsNull() && !m.Filter.IsUnknown()
+	if filtered {
+		if _, err := flightLogFilter(m); err != nil {
+			return &attributeConfigError{attribute: "filter", summary: summary, detail: err.Error()}
+		}
+	}
+	if !filtered && (m.AfterLineNumber.IsNull() || m.AfterLineNumber.IsUnknown()) {
+		return nil
+	}
+	if m.Order.ValueString() == "desc" {
+		return &attributeConfigError{attribute: "order", summary: summary, detail: "filter and after_line_number read forward, so they cannot be combined with order = \"desc\"."}
+	}
+	if !m.Offset.IsNull() && !m.Offset.IsUnknown() {
+		return &attributeConfigError{attribute: "offset", summary: summary, detail: "filter and after_line_number cannot be combined with offset. Use after_line_number to continue a read."}
+	}
+	return nil
 }
 
 func flightLogOrderValidators() []validator.String {

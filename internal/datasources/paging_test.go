@@ -191,14 +191,15 @@ func TestTypedRowsMatchLiveColumns(t *testing.T) {
 		// deprecated attribute covers.
 		"agent_usage": "start_time,end_time,user_id,user_name,surface,session_id,run_seq,ai_units",
 		// Guide grantees and Flight run columns confirmed on v2.0.1-2026-12-238.
-		"guide_grantees":       "grantee_name,grantee_type,privilege",
-		"dive_grantees":        "grantee_name,grantee_type,privilege",
-		"flight_grantees":      "grantee_name,grantee_type,privilege",
-		"dives":                "id,title,description,owner_id,current_version,created_at,updated_at,owner_name,status,status_changed_at,status_set_by,status_applies_to_version,required_resources",
-		"dive":                 "id,title,description,owner_id,current_version,created_at,updated_at,owner_name,status,status_changed_at,status_set_by,status_applies_to_version,version_id,version_storage_url,version_description,version_created_at,version_api_version,version_required_resources,content",
-		"dive_versions":        "id,version,storage_url,description,created_at,api_version,required_resources",
-		"flights":              "flight_id,flight_name,schedule_cron,schedule_status,status,current_version,created_at,updated_at,owner_name",
-		"flight":               "flight_id,flight_name,schedule_cron,schedule_status,status,current_version,created_at,updated_at,owner_name",
+		"guide_grantees":  "grantee_name,grantee_type,privilege",
+		"dive_grantees":   "grantee_name,grantee_type,privilege",
+		"flight_grantees": "grantee_name,grantee_type,privilege",
+		"dives":           "id,title,description,owner_id,current_version,created_at,updated_at,owner_name,status,status_changed_at,status_set_by,status_applies_to_version,required_resources",
+		"dive":            "id,title,description,owner_id,current_version,created_at,updated_at,owner_name,status,status_changed_at,status_set_by,status_applies_to_version,version_id,version_storage_url,version_description,version_created_at,version_api_version,version_required_resources,content",
+		"dive_versions":   "id,version,storage_url,description,created_at,api_version,required_resources",
+		// github_link confirmed on v2.0.1-2026-12-565.
+		"flights":              "flight_id,flight_name,schedule_cron,schedule_status,status,current_version,created_at,updated_at,owner_name,github_link",
+		"flight":               "flight_id,flight_name,schedule_cron,schedule_status,status,current_version,created_at,updated_at,owner_name,github_link",
 		"flight_versions":      "version_id,flight_id,flight_version,created_at,access_token_name,flight_secret_names,config,max_runtime_sec,instance_type,origin",
 		"flight_usage":         "run_id,start_time,end_time,user_id,user_name,flight_id,flight_name,flight_size,trigger_type,flight_hours",
 		"github_installations": "installation_id,account_login,status,repository_selection,repositories",
