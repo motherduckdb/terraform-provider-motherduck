@@ -183,6 +183,7 @@ test-scripts:
 	python3 ./scripts/test-terraform-cycle-audit-unit.py
 	./scripts/test-live-rest-admin-gates.sh
 	./scripts/test-gates-unit.sh
+	./scripts/test-pending-release-unit.sh
 	./scripts/test-release-signing-unit.sh
 	./scripts/test-release-platform-floor-unit.sh
 	./scripts/test-live-cleanup-audit-unit.sh
