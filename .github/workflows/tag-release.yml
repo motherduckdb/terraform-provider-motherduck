@@ -1,0 +1,70 @@
+name: Tag Release
+
+# Tags a main commit that adds release notes, once CI and Live Smoke have both
+# passed on it, and starts the release workflow on the tag.
+on:
+  workflow_run:
+    workflows:
+      - CI
+      - Live Smoke
+    types:
+      - completed
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+# CI and Live Smoke can finish together. One run at a time keeps the second from
+# tagging the same commit again.
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+jobs:
+  tag:
+    name: Tag pending release
+    timeout-minutes: 10
+    if: >-
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_branch == 'main' &&
+      github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+          # Full history and tags, to find the notes added since the last tag.
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Tag and start the release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          version="$(./scripts/pending-release.sh "${SHA}")"
+          if [[ -z "${version}" ]]; then
+            echo "No release is pending at ${SHA}."
+            exit 0
+          fi
+          # The workflow that finishes last finds both results here.
+          for workflow in ci.yml live-smoke.yml; do
+            conclusion="$(gh api "repos/${REPO}/actions/workflows/${workflow}/runs?head_sha=${SHA}&event=push&branch=main&per_page=1" --jq '.workflow_runs[0].conclusion // "pending"')"
+            if [[ "${conclusion}" != "success" ]]; then
+              echo "${workflow} is ${conclusion} at ${SHA}. ${version} waits for it."
+              exit 0
+            fi
+          done
+          gh api "repos/${REPO}/git/refs" -f "ref=refs/tags/${version}" -f "sha=${SHA}" --silent
+          # GitHub starts no push workflow for a tag created with the workflow
+          # token, but it does start a dispatched one. Dispatching on the tag
+          # gives the release the same ref as a tag pushed by hand.
+          gh workflow run release.yml --repo "${REPO}" --ref "${version}"
+          echo "Tagged ${SHA} as ${version} and started the release workflow." >> "${GITHUB_STEP_SUMMARY}"

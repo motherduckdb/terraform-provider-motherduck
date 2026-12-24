@@ -67,8 +67,8 @@ make release-check
 
 ## Releases
 
-- Releases are tag-driven through `.github/workflows/release.yml`.
-- Use a PR for release-prep changes, wait for green CI, merge to `main`, then tag the intended merge commit.
+- Releases are tag-driven through `.github/workflows/release.yml`. When CI and Live Smoke pass on a `main` commit that adds `release-notes/<tag>.md`, `.github/workflows/tag-release.yml` creates the tag and starts the release.
+- Use a PR for release-prep changes and wait for green CI. Merging new release notes to `main` starts the release, so merge them only when it is ready.
 - Use semantic version tags such as `v0.1.0`.
 - Write `release-notes/<tag>.md` for users. Cover highlights, features, fixes, compatibility, and maintenance. When a release changes behavior or needs a constraint change, add an "Upgrading" section with the steps. Do not add a "Verification" section. Put test evidence in the release PR instead.
-- After pushing a release tag, verify the GitHub Actions release workflow and the created GitHub release artifacts.
+- After a release tag is created, verify the GitHub Actions release workflow and the created GitHub release artifacts.

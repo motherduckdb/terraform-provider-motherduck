@@ -88,8 +88,10 @@ superseded by Live Smoke and must then be re-run.
 
 ## Release workflow
 
-`release.yml` runs on tags matching `vX.Y.Z` or `vX.Y.Z-*`. Tags with a suffix
-are published as prereleases. Follow the [release checklist](release-readiness.md).
+`tag-release.yml` tags a `main` commit that adds release notes, once CI and Live
+Smoke have passed on it, and starts `release.yml` on the tag. `release.yml` also
+runs on pushed tags matching `vX.Y.Z` or `vX.Y.Z-*`. Tags with a suffix are
+published as prereleases. Follow the [release checklist](release-readiness.md).
 
 1. `Preflight` requires `release-notes/<tag>.md` and a tag on a commit already
    in `main`. It runs `make release-preflight-check release-check`. The

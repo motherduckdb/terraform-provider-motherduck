@@ -17,15 +17,28 @@ what the release workflow runs and which assets it publishes.
    constraint. Do not add a "Verification" section. Put test evidence in the
    release pull request. The workflow fails without this file.
 2. Run `make pre-push-check`, `make release-check`, and `make release-sign-check`.
-3. Merge the release PR after all required checks pass.
-4. Confirm CI and `Live exact-main` passed on the merged commit.
-5. Tag that `main` commit and push the tag. The workflow rejects tags on commits
-   that are not in `main`.
+3. Merge the release PR after all required checks pass. Adding
+   `release-notes/<tag>.md` to `main` starts the release, so merge the notes only
+   when the release is ready.
+
+## Tagging
+
+When CI and Live Smoke have both passed on a `main` commit, `tag-release.yml`
+looks for release notes added after the latest tag. If it finds one file, it tags
+the commit and starts the release workflow on that tag. If a check fails, no tag
+is created. Fix the problem on `main` or re-run the failed job, and the release
+starts when both workflows pass.
+
+To release by hand, push a tag on a `main` commit that passed both workflows. The
+release workflow rejects tags on commits that are not in `main`.
 
 ```bash
 git tag vX.Y.Z
 git push origin vX.Y.Z
 ```
+
+If the tag exists but its release workflow did not start, start it with
+`gh workflow run release.yml --ref vX.Y.Z`.
 
 ## After tagging
 
