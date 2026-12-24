@@ -4,6 +4,10 @@ Each release has a versioned notes file under `release-notes/`, which is also th
 body of the matching [GitHub release](https://github.com/motherduckdb/terraform-provider-motherduck/releases).
 This index lists the headline change for every release.
 
+## v0.4.10
+
+Shares that expose nothing report drift when their filter is reset, and changing `encrypted` between false and unset keeps the database. Snapshot changes run in the right database when a schema has the same name. See [what changed and how to upgrade](release-notes/v0.4.10.md).
+
 ## v0.4.9
 
 Link a Flight to a GitHub branch or tag so that MotherDuck syncs it after each push, and search Flight run logs by text. Flights linked in the MotherDuck app no longer plan an update that MotherDuck refuses. See [what changed and how to upgrade](release-notes/v0.4.9.md).
