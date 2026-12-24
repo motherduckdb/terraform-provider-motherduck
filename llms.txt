@@ -38,6 +38,7 @@ Use MOTHERDUCK_TOKEN for SQL ownership and MOTHERDUCK_ADMIN_TOKEN for REST admin
 - [motherduck_share_secure_view (Resource)](https://raw.githubusercontent.com/motherduckdb/terraform-provider-motherduck/main/docs/resources/share_secure_view.md)
 - [motherduck_snapshot (Resource)](https://raw.githubusercontent.com/motherduckdb/terraform-provider-motherduck/main/docs/resources/snapshot.md)
 - [motherduck_table (Resource)](https://raw.githubusercontent.com/motherduckdb/terraform-provider-motherduck/main/docs/resources/table.md)
+- [motherduck_trigger (Resource)](https://raw.githubusercontent.com/motherduckdb/terraform-provider-motherduck/main/docs/resources/trigger.md)
 - [motherduck_view (Resource)](https://raw.githubusercontent.com/motherduckdb/terraform-provider-motherduck/main/docs/resources/view.md)
 
 ## Data sources

@@ -1,0 +1,78 @@
+---
+page_title: "{{.Name}} {{.Type}} - {{.RenderedProviderName}}"
+subcategory: "Data warehouse"
+description: |-
+{{ .Description | plainmarkdown | trimspace | prefixlines "  " }}
+---
+
+# {{.Name}} ({{.Type}})
+
+Run one SQL statement whenever rows in a table are inserted, updated, or
+deleted. Typical uses are audit tables, incremental rollups, and work queues
+for Flights. See the MotherDuck
+[`CREATE TRIGGER` reference](https://motherduck.com/docs/sql-reference/motherduck-sql-reference/create-trigger/)
+for trigger behavior and limitations.
+
+> **Check your writers first.** Only DuckDB 2.0.1 and later clients run
+> triggers. MotherDuck rejects writes from older clients when they would fire
+> one. This provider embeds a supported version, but every application that
+> writes to the table needs one too.
+
+## Writing the statement
+
+Supply only the triggered statement, not `CREATE TRIGGER`. Semicolons are
+rejected.
+
+Name every table as `database.schema.table`. An unqualified name resolves in
+the current database of whoever writes to the table, so their writes can fail.
+The statement can only use objects in the trigger's own database. A copy of the
+database under another name keeps the original name in the statement, so
+recreate the trigger there.
+
+The statement runs in the transaction of the write that fires it. When it
+fails, that write fails too. Test it on a development database before adding it
+to a table that production pipelines load.
+
+- With `level = "statement"`, name the affected rows with `old_table` and
+  `new_table` and read them like tables.
+- With `level = "row"`, read the affected row as `NEW` for inserts or `OLD` for
+  deletes.
+
+A table cannot have both `statement` and `row` triggers.
+
+## Changes and replacement
+
+Changing the timing, event, level, or statement replaces the definition in one
+step, so no write misses the trigger. Changing the database, schema, table, or
+name drops the trigger and creates it again.
+
+MotherDuck reformats the statement when it stores it. Terraform keeps the
+configured text and reports drift only when the stored definition changes.
+
+Reference the tables through their resources so that Terraform creates them
+first, and add them to `replace_triggered_by` as the example does:
+
+- Replacing the table that fires the trigger also drops the trigger. Without
+  `replace_triggered_by`, it stays missing until the next apply.
+- MotherDuck refuses to drop a table that the statement uses. Without
+  `replace_triggered_by`, replacing that table fails.
+
+## Lifecycle and import
+
+Destroy removes the trigger, not the tables or the rows it wrote. Import uses
+`<database>.<schema>.<table>.<trigger>` and reads the stored statement. The
+first plan after an import can show an in-place update from the stored
+formatting to the configured text, which is safe to apply.
+
+Creation fails when the table already has a trigger with the same name. Import
+it instead of overwriting it.
+
+## Example Usage
+
+{{tffile "examples/resources/motherduck_trigger/resource.tf"}}
+
+{{ .SchemaMarkdown | trimspace }}
+
+## Import
+
+{{codefile "shell" "examples/resources/motherduck_trigger/import.sh" | trimspace}}

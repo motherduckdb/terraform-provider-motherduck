@@ -20,7 +20,7 @@ membership through MotherDuck's supported organization administration workflow.
 
 | Surface | Deployment posture |
 | --- | --- |
-| Databases, schemas, tables/views, shares, secure views, roles/grants, secrets, service accounts, tokens, Duckling configuration, snapshots | Core infrastructure. Consult each resource's lifecycle constraints |
+| Databases, schemas, tables/views, triggers, shares, secure views, roles/grants, secrets, service accounts, tokens, Duckling configuration, snapshots | Core infrastructure. Consult each resource's lifecycle constraints |
 | Flight definitions and schedules | Prefer CLI/code deployment. Terraform remains available when it is the sole owner |
 | Dive and Guide resources | Experimental, outside the stable provider support commitment |
 | Dive, Flight, and Guide grants | Access control for objects that either workflow deploys. Availability depends on the service |

@@ -61,6 +61,10 @@ func TestIdentifierPlanModifiersMatchCatalogResolution(t *testing.T) {
 		{NewViewResource(), "name", false},
 		{NewViewResource(), "schema", false},
 		{NewViewResource(), "database", true},
+		{NewTriggerResource(), "name", false},
+		{NewTriggerResource(), "table", false},
+		{NewTriggerResource(), "schema", false},
+		{NewTriggerResource(), "database", true},
 		{NewSecretResource(), "name", false},
 	} {
 		var schemaResp resource.SchemaResponse

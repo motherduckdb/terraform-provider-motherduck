@@ -36,9 +36,9 @@ schema edits during apply. The checks do not lock the table between statements.
 For a rename that must preserve values, plan a data migration before changing
 the configuration. Give one tool ownership of the table definition.
 
-A table replacement also drops its triggers. This resource does not manage
-triggers. Keep their definitions in your migration scripts and restore them
-after a replacement.
+A table replacement also drops its triggers. Manage them with
+[motherduck_trigger](trigger.md) and `replace_triggered_by` so that the same
+apply creates them again. Restore triggers defined outside Terraform yourself.
 
 ## Order and constraints
 
